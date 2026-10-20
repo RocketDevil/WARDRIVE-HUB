@@ -1,0 +1,48 @@
+name: Feature request
+description: An idea to add to the hub
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nice, sounds like a good idea.
+
+        **Do not paste API keys, tokens or credentials into this issue.**
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: What area is it about?
+      options:
+        - Upload targets
+        - Parsers / file formats
+        - Map
+        - ADS-B
+        - Mesh / LoRa
+        - Flasher
+        - Settings
+        - Update mechanism
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should the hub be able to do?
+      description: Describe the idea - what you would click, what you would see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would that be useful?
+      description: What problem does it solve for you?
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Links, screenshots, examples.

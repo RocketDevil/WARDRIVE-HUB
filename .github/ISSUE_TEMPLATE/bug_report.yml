@@ -1,0 +1,76 @@
+name: Bug report
+description: Something in the hub does not work as expected
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report!
+
+        **Do not paste API keys, tokens or credentials into this issue.**
+        If a log excerpt contains them, redact them first.
+
+  - type: input
+    id: version
+    attributes:
+      label: Hub version
+      description: Settings -> Version & Updates
+      placeholder: "1.0.3"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS
+        - other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Dashboard
+        - Uploader
+        - Map
+        - Cells
+        - Settings
+        - Flasher
+        - Update mechanism
+        - other
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant log output
+      description: From the upload log or the console window - all keys redacted.
+      render: text
+
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample input
+      description: Only for parser problems: a few lines of the file that is not parsed correctly.
+      render: text
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, links, whatever helps.

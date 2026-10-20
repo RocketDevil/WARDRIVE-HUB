@@ -111,6 +111,31 @@ By default in `%APPDATA%\WardriveHub\`, or - if the environment variable
 (handy for a USB stick). An update only replaces the program files, never the
 data.
 
+## Issues and ideas
+
+Something broken, or something missing? Both are welcome.
+
+* **Got an issue?** Use the *bug report* template and send it in.
+* **Got an idea to add to the hub?** Use the *feature request* template and send it in too.
+
+Both are two clicks on the "New issue" button:
+<https://github.com/RocketDevil/WARDRIVE-HUB/issues/new/choose>
+
+The templates ask for the things that actually help:
+
+| In the bug report | In the feature request |
+|---|---|
+| Hub version (*Settings -> Version & Updates*) and your OS | What area is it about? |
+| What you did, what you expected, what happened instead | What should the hub be able to do? |
+| The relevant log excerpt - **all keys redacted** | Why would that be useful? |
+| For parser problems: a few lines of the input file | Links, screenshots, examples |
+
+One rule for both: **leave API keys and tokens out of the issue.** They belong
+in your local data folder, not in a public thread.
+
+Pull requests are welcome too - [CONTRIBUTING.md](CONTRIBUTING.md) has the
+details and the checklist.
+
 ## License
 
 MIT - see [LICENSE](LICENSE). Bundled third-party code keeps its own license:
