@@ -1,142 +1,77 @@
-<div align="center">
+# PURE Flasher
 
-# PURE UPLOADER HUB
+Browser flasher for **MeshCore**, **Meshtastic** and all **ESP32** variants.
+Runs completely client side via the Web Serial interface - no Python, no
+esptool, no installation. Firmware and board never leave the machine.
 
-**Wardrive &middot; ADS-B &middot; Mesh/LoRa &middot; Upload &middot; ESP32 Flashing**
+## What it can do
 
-[![Release](https://img.shields.io/github/v/release/RocketDevil/WARDRIVE-HUB?label=Release&color=00e5ff)](https://github.com/RocketDevil/WARDRIVE-HUB/releases/latest)
-[![Pages](https://img.shields.io/badge/Flasher-GitHub%20Pages-00e5ff)](https://rocketdevil.github.io/WARDRIVE-HUB/)
-[![License](https://img.shields.io/badge/License-MIT-ffb300)](LICENSE)
+* **Local file** - pick your own `.bin` or drop it on the page
+* **MeshCore** - load releases directly from `meshcore-dev/MeshCore` (Companion /
+  Repeater / Room Server, all boards), the offset is set automatically
+* **Meshtastic** - index from `release.meshtastic.org`, per board the matching
+  files including partition offsets
+* **UF2** - hint for nRF52/RP2040 (there the `.uf2` has to be dragged onto the
+  board drive) plus links to the official flashers
+* Chip detection, progress bar, log
+* **Language DE/EN** - the switch in the top right corner; the default follows
+  the system language of the browser, `?lang=de` / `?lang=en` forces one
 
-A self-hosted dashboard for wardrivers: import your WiGLE CSVs, see them on the
-map, and push them to 14 upload services - plus a browser-based ESP32 flasher
-and a built-in update mechanism.
+## File offsets
 
-</div>
+| File | Offset |
+|------|--------|
+| `*-merged.bin` (bootloader + partitions + app) | `0x0` |
+| plain app binary (`*-<hash>.bin`) | `0x10000` |
+| Meshtastic `.factory.bin` | `0x0` |
+| Meshtastic `app0` | `0x10000` |
 
----
+## Requirements
 
-## Screenshots
+* Chrome or Edge (desktop) - Web Serial is not supported by Firefox/Safari
+* `https://` or `http://localhost` - Web Serial needs a secure context.
+  On GitHub Pages that is automatically fulfilled.
+* Windows driver for CP210x (Silicon Labs) resp. CH340/CH9102 (WCH).
+  ESP32-S3/C3 with native USB come with Windows.
 
-| Dashboard | Map |
-|---|---|
-| ![Dashboard](images/hub-dashboard.png) | ![Map](images/hub-map.png) |
+## Get the device into bootloader mode
 
-| Uploader | Flasher |
-|---|---|
-| ![Uploader](images/hub-uploader.png) | ![Flasher](images/flasher.png) |
+If the flash fails with *"Failed to initialize"*: hold **BOOT**, tap **RESET**,
+release **BOOT**, then flash again.
 
----
-
-## Quick start
-
-**1. Download** the latest release (self-contained, no .NET required):
-<https://github.com/RocketDevil/WARDRIVE-HUB/releases/latest>
-
-**2. Run** it:
+## Run locally
 
 ```
-WardriveHub-1.0.3.zip -> extract -> run.cmd
+python -m http.server 8080
+# then open http://localhost:8080
 ```
 
-The browser opens at <http://localhost:8787>.
+## On GitHub Pages
 
-**3. Configure** the upload targets in *Settings*, then scan your CSV folder in
-the *Dashboard*. That is it - the originals can be deleted afterwards, the hub
-keeps an archive and the map keeps working.
+Set the repository under *Settings -> Pages* to *Deploy from a branch*
+(`main` / root). The file `.nojekyll` is already included so that the `lib/`
+files are not touched by Jekyll.
 
-For access from your phone on the same network, use `run-lan.cmd` and open
-`http://<pc-ip>:8787`.
+## Hub version (`version.json`)
 
----
+Next to `index.html` there is a `version.json`:
 
-## What is in this repository
+```json
+{ "version": "1.0.1", "url": "https://github.com/<user>/<repo>/releases/download/v1.0.1/WardriveHub-1.0.1.zip", "notes": "..." }
+```
 
-| Folder | What it is |
-|---|---|
-| [`wardrive-hub/`](wardrive-hub/) | The hub itself - ASP.NET Core 8, no external packages. Import, map, uploader, settings, flasher page, cell helper for t0stbrot.net. |
-| [`wardrive-flasher/`](wardrive-flasher/) | The standalone flasher that is published to GitHub Pages. Flashes MeshCore, Meshtastic and any ESP32 via Web Serial - no Python, no esptool, nothing installed. |
-| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Publishes the flasher to GitHub Pages on every push. |
+The flasher page loads it on startup and shows the current hub version with a
+download link. The same file is the **update source of the hub**: enter it in
+the hub settings under *Version & Updates -> Update URL* and the hub reports
+itself when a new version is available.
 
-Detailed documentation:
+It is written by `wardrive-hub\build-release.cmd <version>`.
 
-* [Hub guide](wardrive-hub/README.md) - data formats, targets, limits, API
-* [Flasher guide](wardrive-flasher/README.md) - offsets, boot mode, boards
+## Licenses
 
----
-
-## Features
-
-**Data**
-* WiGLE 1.6 and Wigle 1.x CSVs, generic CSV, and the common variants
-* Archive per track: original bytes, canonical WiGLE 1.6, GPS points, networks
-* Map with heatmap, individual points, aircraft and mesh overlays, cell measurements
-* ADS-B parser compatible with the Muninn reference implementation (7/7 fixtures)
-* MeshCore / Meshtastic node parser, serial or file or URL
-
-**Upload**
-* 14 targets: WiGLE, WDGWars, Wardrift, OpenCellID, BeaconDB, THUGS(red),
-  WarDrivingMapper, wardriving.cc, OpenWardrive and more
-* Per-target format, credentials and options, credential test button
-* Multi-file upload, favorites, CSV merge, daily budget and credit tracking
-* Limits are enforced exactly like the services do: 9 MB per file, 180 000
-  rows, 240 MB per account and UTC day
-
-**Flasher**
-* MeshCore, Meshtastic and plain ESP32 binaries, correct offsets per file
-* Chip detection, progress bar, erase-before-flash option
-* Works in Chrome/Edge over Web Serial - the firmware never leaves the machine
-* DE/EN language switch, also on the GitHub Pages version
-
-**Updates**
-* The hub checks a `version.json` and shows an update banner on every page
-* *Install & restart* downloads the release, swaps the program files and
-  restarts - your credentials and tracks are never touched
-
----
-
-## Why the hub is local
-
-The upload services (`api.wigle.net`, `wdgwars.pl`, `wardrift.net`,
-`api.beacondb.net`, `t0stbrot.net`) do not send `Access-Control-Allow-Origin`,
-so a pure browser uploader is blocked by CORS. The hub therefore runs on your
-own machine and performs the uploads server side. Only the flasher and the
-version file are hosted on GitHub Pages.
-
-## Where your data lives
-
-By default in `%APPDATA%\WardriveHub\`, or - if the environment variable
-`WARDROVE_HUB_DATA` is set - wherever you point it. Put a file named
-`portable.dat` next to the executable to keep everything next to the program
-(handy for a USB stick). An update only replaces the program files, never the
-data.
-
-## Issues and ideas
-
-Something broken, or something missing? Both are welcome.
-
-* **Got an issue?** Use the *bug report* template and send it in.
-* **Got an idea to add to the hub?** Use the *feature request* template and send it in too.
-
-Both are two clicks on the "New issue" button:
-<https://github.com/RocketDevil/WARDRIVE-HUB/issues/new/choose>
-
-The templates ask for the things that actually help:
-
-| In the bug report | In the feature request |
-|---|---|
-| Hub version (*Settings -> Version & Updates*) and your OS | What area is it about? |
-| What you did, what you expected, what happened instead | What should the hub be able to do? |
-| The relevant log excerpt - **all keys redacted** | Why would that be useful? |
-| For parser problems: a few lines of the input file | Links, screenshots, examples |
-
-One rule for both: **leave API keys and tokens out of the issue.** They belong
-in your local data folder, not in a public thread.
-
-Pull requests are welcome too - [CONTRIBUTING.md](CONTRIBUTING.md) has the
-details and the checklist.
-
-## License
-
-MIT - see [LICENSE](LICENSE). Bundled third-party code keeps its own license:
-`esptool-js` (Apache-2.0), `esp-web-tools` (Apache-2.0).
+* own code: MIT
+* `lib/esptool-js.bundle.js`: Espressif esptool-js, Apache-2.0
+  (https://github.com/espressif/esptool-js) - vendored so that the flasher
+  also works offline
+* the firmware itself belongs to the respective projects (MeshCore: MIT,
+  Meshtastic: GPL-3.0)
