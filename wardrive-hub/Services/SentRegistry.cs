@@ -3,11 +3,11 @@ using System.Text.Json;
 namespace WardriveHub.Services;
 
 /// <summary>
-/// Merkt sich, was schon an welches Ziel gesendet wurde.
+/// Remembers what was already sent to which target.
 ///
-/// Wardrift schreibt jedes Flugzeug nur einmal pro UTC-Beobachtungstag gut -
-/// wer es am selben Tag nochmal schickt, bekommt nichts zusaetzlich. Gleiches
-/// gilt fuer die anderen Ziele, die doppelte Datensaetze zaehlen.
+/// Wardrift only counts an aircraft once per UTC observation day -
+/// sending it again on the same day brings nothing extra. The same
+/// applies to the other targets that count duplicate records.
 /// </summary>
 public sealed class SentRegistry
 {
@@ -47,7 +47,7 @@ public sealed class SentRegistry
             }
             keys[key] = day;
 
-            // nur die letzten 7 Tage behalten
+            // only keep the last 7 days
             var keep = DateTime.UtcNow.AddDays(-7).ToString("yyyy-MM-dd");
             foreach (var k in keys.Where(x => string.CompareOrdinal(x.Value, keep) < 0).Select(x => x.Key).ToList())
                 keys.Remove(k);
@@ -60,7 +60,7 @@ public sealed class SentRegistry
         lock (_lock) return _data.TryGetValue(target, out var keys) ? keys.Count : 0;
     }
 
-    /// <summary>Anzahl der heute bereits gesendeten Datensaetze je Ziel.</summary>
+    /// <summary>Number of records already sent today per target.</summary>
     public Dictionary<string, int> Counts(string? day = null)
     {
         var d = day ?? Day();

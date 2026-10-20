@@ -17,7 +17,7 @@ public sealed class UploadOutcome
     public int Exp { get; set; }
 }
 
-/// <summary>Ergebnis eines Credential-Tests.</summary>
+/// <summary>Result of a credential test.</summary>
 public sealed class TargetTestResult
 {
     public bool Ok { get; set; }
@@ -25,8 +25,8 @@ public sealed class TargetTestResult
 }
 
 /// <summary>
-/// Schickt einen Track an ein Ziel. Der Background-Converter erzeugt vorher die
-/// passende Nutzlast (Wigle 1.6, Cell-CSV oder JSON).
+/// Sends a track to a target. The background converter builds the
+/// matching payload beforehand (Wigle 1.6, cell CSV or JSON).
 /// </summary>
 public sealed class TargetUploader
 {
@@ -53,21 +53,21 @@ public sealed class TargetUploader
 
     // ------------------------------------------------------------- Limits
 
-    /// <summary>Maximale Dateigroesse in Bytes (Standard 9 MB, Dienstlimit 10 MiB).</summary>
+    /// <summary>Maximum file size in bytes (default 9 MB, service limit 10 MiB).</summary>
     public int MaxFileBytes(TargetSpec spec)
     {
         var mb = int.TryParse(_store.GetOption(spec.Scope, "maxFileMb", "9"), out var v) ? v : 9;
         return Math.Clamp(mb, 1, 64) * 1024 * 1024;
     }
 
-    /// <summary>Maximale Zeilen je Datei (Standard 180 000, Dienstlimit 200 000).</summary>
+    /// <summary>Maximum rows per file (default 180 000, service limit 200 000).</summary>
     public int MaxRows(TargetSpec spec)
     {
         var n = int.TryParse(_store.GetOption(spec.Scope, "maxRows", "180000"), out var v) ? v : 180_000;
         return Math.Clamp(n, 100, 200_000);
     }
 
-    /// <summary>Tagesbudget in MB (Standard 240, Dienstlimit 256 MiB je UTC-Tag).</summary>
+    /// <summary>Daily budget in MB (default 240, service limit 256 MiB per UTC day).</summary>
     public int DayBudgetMb(TargetSpec spec)
     {
         var mb = int.TryParse(_store.GetOption(spec.Scope, "dayBudgetMb", "240"), out var v) ? v : 240;
@@ -75,8 +75,8 @@ public sealed class TargetUploader
     }
 
     /// <summary>
-    /// Erzeugt nur die Nutzlast (Background-Converter), ohne sie zu senden.
-    /// Das Ergebnis liegt danach im Converter-Cache und kann sofort hochgeladen werden.
+    /// Only builds the payload (background converter), without sending it.
+    /// The result is then in the converter cache and can be uploaded right away.
     /// </summary>
     public (int Files, long Bytes) Prepare(TargetSpec spec, TrackInfo track)
     {
@@ -110,7 +110,7 @@ public sealed class TargetUploader
             {
                 total.Ok = false;
                 messages.Add($"{part.Name}: {res.Message}");
-                // Bei einem Fehler nicht weiter den Rest schicken.
+                // On an error do not send the rest.
                 break;
             }
             messages.Add($"{part.Name}: {res.Message}");
@@ -125,11 +125,11 @@ public sealed class TargetUploader
     private sealed record Part(string Name, byte[] Data, int Rows, string ContentType = "text/csv");
 
     /// <summary>
-    /// Sendet den aktuellen Scan (Flugzeuge oder Mesh-Knoten) an ein Ziel.
-    /// Wird fuer die Datenarten ADS-B und Mesh benutzt - dort gibt es keine
-    /// CSV-Tracks, sondern einen Live-Scan der Quelle.
+    /// Sends the current scan (aircraft or mesh nodes) to a target.
+    /// It is used for the data kinds ADS-B and Mesh - there are no
+    /// CSV tracks there, but a live scan of the source.
     /// </summary>
-    /// <summary>Erzeugt nur die Nutzlast, ohne sie zu senden (Vorschau/Konvertierung).</summary>
+    /// <summary>Only builds the payload, without sending it (preview/conversion).</summary>
     public (int Files, long Bytes) PrepareSource(TargetSpec spec, DataKind kind)
     {
         var parts = BuildSourcePayload(spec, kind);
@@ -168,7 +168,7 @@ public sealed class TargetUploader
     {
         var parts = new List<Part>();
 
-        // dump1090-fa JSON als Datei (Webformular / Wardrift-Dateipfad)
+        // dump1090-style JSON as a file (web form / Wardrift file path)
         if (spec.Format == PayloadFormat.Dump1090Json)
         {
             var (list, _) = _live.GetAircraft();
@@ -187,7 +187,7 @@ public sealed class TargetUploader
                     parts.Add(new Part($"aircraft-p{partNo}.json", data, chunk.Count, "application/json"));
                     break;
                 }
-                // zu gross -> Teil halbieren
+                // too big -> halve the part
                 chunk = chunk.Take(Math.Max(1, chunk.Count / 2)).ToList();
             }
             return parts;
@@ -250,7 +250,7 @@ public sealed class TargetUploader
                 ["meshcore_nodes"] = nodes
             };
 
-            // Der lokale Testserver zeigt die Nutzlast unsigniert - gut zum Nachsehen.
+            // The local test server shows the payload unsigned - good for inspecting.
             if (spec.Id == TargetRegistry.Local)
             {
                 var raw = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
@@ -261,8 +261,8 @@ public sealed class TargetUploader
 
             if (string.IsNullOrWhiteSpace(key)) return parts;
 
-            // Muninn chunkt die Flugzeuge in Bloecke (400 je Request, 1 s Pause),
-            // damit der 15-MB-Body-Cap nicht gesprengt wird.
+            // Muninn chunks the aircraft into blocks (400 per request, 1 s pause),
+            // so the 15 MB body cap is not exceeded.
             var maxRows = spec.MaxRowsPerRequest > 0 ? spec.MaxRowsPerRequest : 400;
             var chunkList = aircraft.ToList();
             if (chunkList.Count == 0) chunkList = nodes.ToList();
@@ -295,11 +295,11 @@ public sealed class TargetUploader
         {
             var (list, _) = _live.GetAircraft();
             var maxBytes = MaxFileBytes(spec);
-            // RocketGod schickt 5000 Flugzeuge je Datei - weit unter den Limits.
+            // RocketGod sends 5000 aircraft per file - far below the limits.
             var maxRows = Math.Min(5000, MaxRows(spec));
 
-            // Schon am heutigen Tag gesendet? Wardrift schreibt nur einmal
-            // je UTC-Beobachtungstag gut.
+            // Already sent today? Wardrift only accepts it once
+            // per UTC observation day.
             var fresh = list.Where(a => a.HasPosition).Where(a =>
                 !_sent.AlreadySent(spec.Id, a.Icao.ToUpperInvariant(), SentRegistry.Day(a.Observed))).ToList();
 
@@ -338,7 +338,7 @@ public sealed class TargetUploader
                 if (data.Length <= maxBytes || chunk.Count == 1)
                 {
                     parts.Add(new Part($"aircraft-p{partNo}.json.gz", data, chunk.Count, "application/gzip"));
-                    // fuer die Tages-Credits vormerken
+                    // reserve for the daily credits
                     foreach (var a in chunk)
                         _sent.MarkSent(spec.Id, a.Icao.ToUpperInvariant(), SentRegistry.Day(a.Observed));
                     break;
@@ -352,8 +352,8 @@ public sealed class TargetUploader
     }
 
     /// <summary>
-    /// WDGWars-Envelope: data = base64(json), nonce = 16 Hex-Zeichen,
-    /// sig = HMAC-SHA256(apiKey, nonce + data) als Hex.
+    /// WDGWars envelope: data = base64(json), nonce = 16 hex characters,
+    /// sig = HMAC-SHA256(apiKey, nonce + data) as hex.
     /// </summary>
     public static string BuildEnvelope(string apiKey, object payload)
     {
@@ -367,8 +367,8 @@ public sealed class TargetUploader
 
     private List<Part> BuildPayload(TargetSpec spec, TrackInfo track)
     {
-        // Der Background-Converter cacht das Ergebnis: ein erneuter Upload
-        // desselben Tracks braucht die CSV nicht nochmal umzuwandeln.
+        // The background converter caches the result: another upload
+        // of the same track does not need to convert the CSV again.
         var cached = LoadCache(spec, track);
         if (cached is not null) return cached;
 
@@ -528,7 +528,7 @@ public sealed class TargetUploader
         }
     }
 
-    /// <summary>Teilt die kanonische Wigle-1.6-CSV in Teile - beide Header bleiben erhalten.</summary>
+    /// <summary>Splits the canonical Wigle 1.6 CSV into parts - both headers are kept.</summary>
     private static List<Part> SplitWigle16(string canonical, int maxRows, int maxBytes, string name)
     {
         var lines = canonical.Split('\n');
@@ -608,7 +608,7 @@ public sealed class TargetUploader
             var data = Encoding.UTF8.GetBytes(json);
             if (maxBytes > 0 && data.Length > maxBytes && chunk.Count > 1)
             {
-                // Nochmal halbieren, wenn der Batch zu gross ist.
+                // Halve again if the batch is too big.
                 var half = chunk.Take(chunk.Count / 2).ToList();
                 var rest = chunk.Skip(chunk.Count / 2).ToList();
                 var sub = BuildJsonParts(spec, half, $"{name}-p{idx}", maxRows, maxBytes);
@@ -635,8 +635,8 @@ public sealed class TargetUploader
         var req = BuildRequest(spec, part, key);
 
 
-        // gungnir-Semantik: 3 Versuche, Backoff 2/4/8 s bei 5xx, Netzwerkfehlern
-        // und 409 "sequence_conflict" (dieselben Bytes nochmal).
+        // gungnir semantics: 3 attempts, backoff 2/4/8 s on 5xx, network errors
+        // and 409 "sequence_conflict" (the same bytes again).
         HttpResponseMessage? resp = null;
         string lastError = "";
 
@@ -648,8 +648,8 @@ public sealed class TargetUploader
                 resp = await Http.SendAsync(req, HttpCompletionOption.ResponseContentRead, ct);
                 if ((int)resp.StatusCode < 500)
                 {
-                    // Zwei Uploads auf demselben Key gleichzeitig: 409 nochmal
-                    // mit exakt denselben Bytes.
+                    // Two uploads on the same key at the same time: retry 409
+                    // with exactly the same bytes.
                     if (resp.StatusCode == HttpStatusCode.Conflict && attempt < 2)
                     {
                         var t = await resp.Content.ReadAsStringAsync(ct);
@@ -684,7 +684,7 @@ public sealed class TargetUploader
                 var wait = TimeSpan.FromSeconds(2 * Math.Pow(2, attempt));
                 log?.Invoke($"[{spec.Name}] {lastError} - neuer Versuch in {wait.TotalSeconds:0} s ...");
                 await Task.Delay(wait, ct);
-                // neue Request-Instanz (HttpRequestMessage ist single-use)
+                // new request instance (HttpRequestMessage is single-use)
                 req = BuildRequest(spec, part, key);
                 req.Headers.TryAddWithoutValidation("Accept", "application/json");
             }
@@ -701,8 +701,8 @@ public sealed class TargetUploader
             if (resp.StatusCode == HttpStatusCode.OK || resp.StatusCode == HttpStatusCode.Accepted ||
                 resp.StatusCode == HttpStatusCode.Created)
             {
-                // gungnir: ein 200 mit ok:true, aber ohne jeden Zaehler, gilt als
-                // Fehler - der Server hat die Datensaetze stillschweigend verworfen.
+                // gungnir: a 200 with ok:true but without any counter counts as
+                // an error - the server silently dropped the records.
                 if (IsSilentDrop(spec, body))
                 {
                     log?.Invoke($"[{spec.Name}] Server hat 200 OK geliefert, aber nichts gezaehlt - als Fehler gewertet");
@@ -727,7 +727,7 @@ public sealed class TargetUploader
 
     private static bool IsSilentDrop(TargetSpec spec, string body)
     {
-        // Nur bei WDGWars sinnvoll: dort zaehlt die Antwort die Datensaetze.
+        // Only meaningful for WDGWars: there the answer counts the records.
         if (spec.Id != TargetRegistry.Wdgw && spec.Id != TargetRegistry.WdgwAdsb &&
             spec.Id != TargetRegistry.WdgwMesh) return false;
         if (body.Length == 0) return false;
@@ -807,7 +807,7 @@ public sealed class TargetUploader
 
     private HttpContent BuildContent(TargetSpec spec, Part part, string key)
     {
-        // Envelope / gzip-JSON gehen immer roh raus.
+        // Envelope / gzip JSON always go out raw.
         if (spec.Id == TargetRegistry.Local && part.ContentType != "text/csv")
         {
             var raw = new ByteArrayContent(part.Data);
@@ -858,14 +858,14 @@ public sealed class TargetUploader
             }
             case TargetRegistry.WardriftAdsb:
             {
-                // gzip-JSON direkt als Body
+                // gzip JSON directly as body
                 var raw = new ByteArrayContent(part.Data);
                 raw.Headers.ContentType = new MediaTypeHeaderValue("application/gzip");
                 return raw;
             }
             case TargetRegistry.WardriftFile:
             {
-                // Multipart mit Feld "file" - so erwartet /v1/wardrive/logs
+                // multipart with field "file" - as /v1/wardrive/logs expects it
                 var form = new MultipartFormDataContent();
                 var file = new ByteArrayContent(part.Data);
                 file.Headers.ContentType = new MediaTypeHeaderValue(part.ContentType);
@@ -874,7 +874,7 @@ public sealed class TargetUploader
             }
             default:
             {
-                // Wardrift: CSV-Modus schickt die CSV roh, JSON-Modus den Envelope.
+                // Wardrift: CSV mode sends the CSV raw, JSON mode the envelope.
                 if (_store.GetOption(spec.Scope, "mode", "csv") == "json")
                 {
                     var json = new ByteArrayContent(part.Data);
@@ -960,7 +960,7 @@ public sealed class TargetUploader
 
     // ------------------------------------------------------------- Test
 
-    /// <summary>Prueft die hinterlegten Credentials (soweit ein Lese-Endpunkt existiert).</summary>
+    /// <summary>Checks the stored credentials (as far as a read endpoint exists).</summary>
     public async Task<TargetTestResult> TestAsync(TargetSpec spec, CancellationToken ct = default)
     {
         static TargetTestResult Ok(string msg) => new() { Ok = true, Message = msg };

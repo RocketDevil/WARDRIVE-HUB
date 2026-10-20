@@ -5,7 +5,7 @@ namespace WardriveHub.Services;
 
 using WardriveHub.Models;
 
-/// <summary>Eine aus der CSV gelesene Beobachtung (normalisiert).</summary>
+/// <summary>An observation read from the CSV (normalized).</summary>
 public sealed class Observation
 {
     public string Mac { get; set; } = "";
@@ -57,10 +57,10 @@ public sealed class ParsedCsv
 }
 
 /// <summary>
-/// Liest Wardrive-CSVs ein und erkennt das Format:
+/// Reads wardrive CSVs and detects the format:
 ///  - WiGLE 1.6  (Pre-Header "WigleWifi-1.6,..." + Header "MAC,SSID,AuthMode,...")
 ///  - WiGLE v1   (Header "WigleFi,TestDate,Time,SSID,BSSID,...")
-///  - generisch  (Header mit Latitude/Longitude o.ae.)
+///  - generic    (header with latitude/longitude etc.)
 /// </summary>
 public static class CsvParser
 {
@@ -70,7 +70,7 @@ public static class CsvParser
         var lines = text.Split('\n');
         var idx = 0;
 
-        // BOM + Leerzeilen vorne ueberspringen.
+        // Skip BOM + empty lines at the beginning.
         while (idx < lines.Length && string.IsNullOrWhiteSpace(lines[idx])) idx++;
         if (idx >= lines.Length) { result.Note = "leere Datei"; return result; }
 
@@ -98,7 +98,7 @@ public static class CsvParser
             return result;
         }
 
-        // Generisch: Header in den ersten 5 Zeilen suchen.
+        // Generic: look for the header in the first 5 lines.
         var headerIdx = -1;
         for (var i = idx; i < Math.Min(idx + 5, lines.Length); i++)
         {
@@ -155,7 +155,7 @@ public static class CsvParser
 
             if (format == SourceFormat.Wigle1)
             {
-                // v1: Spalte "Type" enthaelt die Verschluesselung, "RadioMode" den Funkstandard.
+                // v1: column "Type" holds the encryption, "RadioMode" the radio standard.
                 var enc = Get(cols, map.Type);
                 obs.AuthMode = NormalizeAuth(enc);
                 obs.Type = NormalizeType(Get(cols, map.RadioMode), obs.Ssid);
@@ -184,7 +184,7 @@ public static class CsvParser
         result.TotalRows = count;
     }
 
-    // ---------------------------------------------------------------- Spalten
+    // ---------------------------------------------------------------- Columns
 
     private sealed class ColMap
     {
@@ -281,7 +281,7 @@ public static class CsvParser
         return sb.ToString();
     }
 
-    // ---------------------------------------------------------------- Werte
+    // ---------------------------------------------------------------- Values
 
     private static string Get(IReadOnlyList<string> cols, int idx) =>
         idx >= 0 && idx < cols.Count ? cols[idx].Trim() : "";
@@ -397,7 +397,7 @@ public static class CsvParser
         return 0;
     }
 
-    /// <summary>Teilt eine CSV-Zeile in Spalten (beruecksichtigt Quotes).</summary>
+    /// <summary>Splits a CSV line into columns (respects quotes).</summary>
     public static List<string> SplitLine(string line)
     {
         var res = new List<string>();

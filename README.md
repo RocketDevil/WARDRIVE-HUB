@@ -36,7 +36,7 @@ and a built-in update mechanism.
 **2. Run** it:
 
 ```
-WardriveHub-1.0.3.zip -> entpacken -> run.cmd
+WardriveHub-1.0.3.zip -> extract -> run.cmd
 ```
 
 The browser opens at <http://localhost:8787>.
@@ -58,7 +58,7 @@ For access from your phone on the same network, use `run-lan.cmd` and open
 | [`wardrive-flasher/`](wardrive-flasher/) | The standalone flasher that is published to GitHub Pages. Flashes MeshCore, Meshtastic and any ESP32 via Web Serial - no Python, no esptool, nothing installed. |
 | [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Publishes the flasher to GitHub Pages on every push. |
 
-Detailed documentation (in German):
+Detailed documentation:
 
 * [Hub guide](wardrive-hub/README.md) - data formats, targets, limits, API
 * [Flasher guide](wardrive-flasher/README.md) - offsets, boot mode, boards

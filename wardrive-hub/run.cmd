@@ -12,8 +12,8 @@ if not exist "data\" mkdir "data\" 2>nul
 set PORT=8787
 if not "%WARDROVE_HUB_PORT%"=="" set PORT=%WARDROVE_HUB_PORT%
 
-echo   Starte Server auf http://localhost:%PORT% ...
-echo   Beenden mit Strg+C
+echo   Starting server on http://localhost:%PORT% ...
+echo   Quit with Ctrl+C
 echo.
 
 start "" "http://localhost:%PORT%"

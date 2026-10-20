@@ -1,79 +1,77 @@
 # PURE Flasher
 
-Browser-Flasher fuer **MeshCore**, **Meshtastic** und alle **ESP32**-Varianten.
-Laeuft komplett clientseitig ueber die Web-Serial-Schnittstelle - kein Python,
-kein esptool, keine Installation. Firmware und Board werden nie von der Maschine
-verlassen.
+Browser flasher for **MeshCore**, **Meshtastic** and all **ESP32** variants.
+Runs completely client side via the Web Serial interface - no Python, no
+esptool, no installation. Firmware and board never leave the machine.
 
-## Was es kann
+## What it can do
 
-* **Lokale Datei** - eigene `.bin` auswaehlen oder auf die Flaeche ziehen
-* **MeshCore** - Releases von `meshcore-dev/MeshCore` direkt laden (Companion /
-  Repeater / Room Server, alle Boards), Offset wird automatisch gesetzt
-* **Meshtastic** - Index von `release.meshtastic.org`, je Board die passenden
-  Dateien inkl. Partitions-Offsets
-* **UF2** - Hinweis fuer nRF52/RP2040 (dort muss die `.uf2` auf das
-  Board-Laufwerk gezogen werden) plus Links zu den offiziellen Flashern
-* Chip-Erkennung, Fortschrittsbalken, Log
-* **Sprache DE/EN** - der Umschalter oben rechts; Standard folgt der
-  Systemsprache des Browsers, `?lang=de` / `?lang=en` erzwingt eine Sprache
+* **Local file** - pick your own `.bin` or drop it on the page
+* **MeshCore** - load releases directly from `meshcore-dev/MeshCore` (Companion /
+  Repeater / Room Server, all boards), the offset is set automatically
+* **Meshtastic** - index from `release.meshtastic.org`, per board the matching
+  files including partition offsets
+* **UF2** - hint for nRF52/RP2040 (there the `.uf2` has to be dragged onto the
+  board drive) plus links to the official flashers
+* Chip detection, progress bar, log
+* **Language DE/EN** - the switch in the top right corner; the default follows
+  the system language of the browser, `?lang=de` / `?lang=en` forces one
 
-## Datei-Offsets
+## File offsets
 
-| Datei | Offset |
-|-------|--------|
-| `*-merged.bin` (Bootloader + Partitions + App) | `0x0` |
-| reine App-Binary (`*-<hash>.bin`) | `0x10000` |
+| File | Offset |
+|------|--------|
+| `*-merged.bin` (bootloader + partitions + app) | `0x0` |
+| plain app binary (`*-<hash>.bin`) | `0x10000` |
 | Meshtastic `.factory.bin` | `0x0` |
 | Meshtastic `app0` | `0x10000` |
 
-## Voraussetzungen
+## Requirements
 
-* Chrome oder Edge (Desktop) - Web Serial wird nicht von Firefox/Safari
-  unterstuetzt
-* `https://` oder `http://localhost` - Web Serial braucht einen sicheren Kontext.
-  Auf GitHub Pages ist das automatisch erfuellt.
-* Windows-Treiber fuer CP210x (Silicon Labs) bzw. CH340/CH9102 (WCH).
-  ESP32-S3/C3 mit native USB kommen mit Windows zurecht.
+* Chrome or Edge (desktop) - Web Serial is not supported by Firefox/Safari
+* `https://` or `http://localhost` - Web Serial needs a secure context.
+  On GitHub Pages that is automatically fulfilled.
+* Windows driver for CP210x (Silicon Labs) resp. CH340/CH9102 (WCH).
+  ESP32-S3/C3 with native USB come with Windows.
 
-## Geraet in den Bootloader-Modus bringen
+## Get the device into bootloader mode
 
-Faellt der Flash mit *"Failed to initialize"* durch: **BOOT** halten, **RESET**
-tappen, **BOOT** loslassen, dann erneut flashen.
+If the flash fails with *"Failed to initialize"*: hold **BOOT**, tap **RESET**,
+release **BOOT**, then flash again.
 
-## Lokal starten
+## Run locally
 
 ```
 python -m http.server 8080
-# dann http://localhost:8080 aufrufen
+# then open http://localhost:8080
 ```
 
-## Auf GitHub Pages
+## On GitHub Pages
 
-Repository unter *Settings -> Pages* auf *Deploy from a branch* stellen
-(`main` / root). Die Datei `.nojekyll` ist schon dabei, damit die
-`lib/`-Dateien nicht von Jekyll angefasst werden.
+Set the repository under *Settings -> Pages* to *Deploy from a branch*
+(`main` / root). The file `.nojekyll` is already included so that the `lib/`
+files are not touched by Jekyll.
 
-## Hub-Version (`version.json`)
+## Hub version (`version.json`)
 
-Neben `index.html` liegt eine `version.json`:
+Next to `index.html` there is a `version.json`:
 
 ```json
 { "version": "1.0.1", "url": "https://github.com/<user>/<repo>/releases/download/v1.0.1/WardriveHub-1.0.1.zip", "notes": "..." }
 ```
 
-Die Flasher-Seite laedt sie beim Start und zeigt oben die aktuelle Hub-Version
-mit Download-Link. Dieselbe Datei ist die **Update-Quelle des Hubs**: in den
-Hub-Einstellungen unter *Version & Updates -> Update-URL* eintragen, dann
-meldet der Hub selbst, wenn eine neue Version vorliegt.
+The flasher page loads it on startup and shows the current hub version with a
+download link. The same file is the **update source of the hub**: enter it in
+the hub settings under *Version & Updates -> Update URL* and the hub reports
+itself when a new version is available.
 
-Geschrieben wird sie von `wardrive-hub\build-release.cmd <version>`.
+It is written by `wardrive-hub\build-release.cmd <version>`.
 
-## Lizenzen
+## Licenses
 
-* eigener Code: MIT
+* own code: MIT
 * `lib/esptool-js.bundle.js`: Espressif esptool-js, Apache-2.0
-  (https://github.com/espressif/esptool-js) -/vendorisiert, damit der Flasher
-  auch offline funktioniert
-* Firmware selbst gehoert den jeweiligen Projekten (MeshCore: MIT,
+  (https://github.com/espressif/esptool-js) - vendored so that the flasher
+  also works offline
+* the firmware itself belongs to the respective projects (MeshCore: MIT,
   Meshtastic: GPL-3.0)

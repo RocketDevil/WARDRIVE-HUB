@@ -3,11 +3,11 @@ using System.Text;
 
 namespace WardriveHub.Services;
 
-/// <summary>Liest Daten aus URL, Datei oder seriellem Port.</summary>
+/// <summary>Reads data from a URL, a file or a serial port.</summary>
 public static class SourceReader
 {
-    // SerialPort gibt es in .NET 8 nur als NuGet-Paket - PowerShell 5.1 hat es
-    // eingebaut, also lesen wir die Konsole ueber PowerShell aus.
+    // SerialPort only exists as a NuGet package in .NET 8 - PowerShell 5.1 has it
+    // built in, so we read the console via PowerShell.
     private const string SerialScript = @"
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -64,7 +64,7 @@ try {
         }
     }
 
-    /// <summary>Liest <paramref name="seconds"/> Sekunden Text von einem COM-Port.</summary>
+    /// <summary>Reads <paramref name="seconds"/> seconds of text from a COM port.</summary>
     public static string? ReadSerial(string port, int baud, int seconds = 8)
     {
         if (string.IsNullOrWhiteSpace(port)) return null;

@@ -10,9 +10,9 @@ public sealed class LogLine
 }
 
 /// <summary>
-/// Verarbeitet Upload-Auftraege im Hintergrund.
-/// Der Converter (Payload-Erzeugung) laeuft dabei ebenfalls im Hintergrund,
-/// damit die Oberflaeche nicht blockiert.
+/// Processes upload jobs in the background.
+/// The converter (payload creation) runs in the background as well,
+/// so that the UI does not block.
 /// </summary>
 public sealed class UploadQueue
 {
@@ -78,7 +78,7 @@ public sealed class UploadQueue
             FavoriteId = request.FavoriteId
         };
 
-        // Jedes Ziel bekommt genau die Daten, die zu seiner Datenart passen.
+        // Each target gets exactly the data that fits its data kind.
         foreach (var kind in kinds)
         {
             foreach (var spec in specs.Where(s => s.Kinds.Contains(kind)))
@@ -224,8 +224,8 @@ public sealed class UploadQueue
                 }
                 else
                 {
-                    // ADS-B und Mesh: die aktuelle Quelle geht an das Ziel.
-                    // Ist der Scan aelter als 60 s, wird er vorher erneuert.
+                    // ADS-B and Mesh: the current source goes to the target.
+                    // If the scan is older than 60 s, it is refreshed first.
                     _live.EnsureFresh(item.Kind);
 
                     if (convertOnly)
@@ -324,8 +324,8 @@ public sealed class UploadQueue
     }
 
     /// <summary>
-    /// Ist das Tagesbudget fuer dieses Konto schon aufgebraucht?
-    /// Gezaehlt wird je Konto (Bereich) und UTC-Tag, gespeichert in data\budget.json.
+    /// Is the daily budget for this account already used up?
+    /// Counted per account (scope) and UTC day, stored in data\budget.json.
     /// </summary>
     private bool BudgetReached(TargetSpec spec, out string reason)
     {

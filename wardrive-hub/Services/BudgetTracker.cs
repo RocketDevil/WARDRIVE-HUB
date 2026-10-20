@@ -3,15 +3,15 @@ using System.Text.Json;
 namespace WardriveHub.Services;
 
 /// <summary>
-/// Haelt das Tagesbudget je Konto fest (Bytes je UTC-Tag).
+/// Keeps the daily budget per account (bytes per UTC day).
 ///
-/// Grundlage sind die Limits, die die Dienne selbst setzen:
-///  - 10 MiB je Datei (Wire und dekomprimiert) - wir bleiben bei 9 MB
-///  - 200 000 Datensaetze je Datei - wir nehmen 180 000
-///  - 256 MiB je Konto und UTC-Tag - wir stoppen bei 240 MB
+/// The basis are the limits that the services set themselves:
+///  - 10 MiB per file (on the wire and decompressed) - we stay at 9 MB
+///  - 200 000 records per file - we take 180 000
+///  - 256 MiB per account and UTC day - we stop at 240 MB
 ///
-/// Der Zaehler liegt in data\budget.json, damit ein Neustart das Budget
-/// nicht zuruecksetzt.
+/// The counter lives in data\budget.json so that a restart does not reset
+/// the budget.
 /// </summary>
 public sealed class BudgetTracker
 {
@@ -39,7 +39,7 @@ public sealed class BudgetTracker
 
     public long LimitBytes(int budgetMb) => (long)Math.Max(1, budgetMb) * 1024 * 1024;
 
-    /// <summary>Passt der Upload noch in das Tagesbudget?</summary>
+    /// <summary>Does the upload still fit into the daily budget?</summary>
     public bool Fits(string scope, long bytes, int budgetMb, out long used)
     {
         used = Used(scope);
@@ -60,7 +60,7 @@ public sealed class BudgetTracker
             }
             scopes[scope] = scopes.GetValueOrDefault(scope) + bytes;
 
-            // ältere Tage nicht mitnehmen
+            // do not keep older days
             var keep = new List<string> { day };
             foreach (var k in _data.Keys.ToList())
                 if (k != day && _data[k].Values.Sum() == 0) keep.Add(k);
@@ -81,7 +81,7 @@ public sealed class BudgetTracker
         }
     }
 
-    /// <summary>Bytes je Konto fuer heute (als Text fuer die Oberflaeche).</summary>
+    /// <summary>Bytes per account for today (as text for the UI).</summary>
     public Dictionary<string, long> TodayScopes()
     {
         lock (_lock)

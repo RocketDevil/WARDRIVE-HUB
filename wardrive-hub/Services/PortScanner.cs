@@ -7,8 +7,8 @@ namespace WardriveHub.Services;
 using WardriveHub.Models;
 
 /// <summary>
-/// Erkennt COM-Ports unter Windows inklusive USB VID/PID und Chip-Hinweis.
-/// Wird per CIM abgefragt - kein Treiber, keine Zusatzpakete noetig.
+/// Detects COM ports under Windows including USB VID/PID and a chip hint.
+/// It is queried via CIM - no driver, no extra packages needed.
 /// </summary>
 public static class PortScanner
 {
@@ -93,7 +93,7 @@ $out | Sort-Object port -Unique | ConvertTo-Json -Compress
             {
                 var port = GetStr(el, "port");
                 if (port.Length == 0) continue;
-                // manche Treiber melden den Namen statt der Port-Nummer
+                // some drivers report the name instead of the port number
                 var m = System.Text.RegularExpressions.Regex.Match(port, @"\((COM\d+)\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 if (m.Success) port = m.Groups[1].Value.ToUpperInvariant();
                 if (seenPorts.Add(port) == false) continue;   // PnP und WMI liefern teils dieselben
@@ -160,11 +160,11 @@ $out | Sort-Object port -Unique | ConvertTo-Json -Compress
     {
         var v = vid.ToUpperInvariant();
         var p = pid.ToUpperInvariant();
-        // RTL-SDR (0BDA) - der Traeger, Mayhem/PortaPack (1D50) - der Decoder.
+        // RTL-SDR (0BDA) - the receiver, Mayhem/PortaPack (1D50) - the decoder.
         return v == "0BDA" || v == "1D50" || (v == "303A" && p is "1001" or "0002");
     }
 
-    /// <summary>Listet alle seriellen Ports aus der Registry (kein Nuget-Paket noetig).</summary>
+    /// <summary>Lists all serial ports from the registry (no NuGet package needed).</summary>
     public static List<string> SimplePorts()
     {
         var ports = new List<string>();
@@ -184,7 +184,7 @@ $out | Sort-Object port -Unique | ConvertTo-Json -Compress
 
         if (ports.Count == 0)
         {
-            // Reserve: "COM1" bis "COM20" - ein Gegencheck im Task-Manager.
+            // Fallback: "COM1" to "COM20" - a cross check in the task manager.
             for (var i = 1; i <= 20; i++) ports.Add("COM" + i);
         }
 

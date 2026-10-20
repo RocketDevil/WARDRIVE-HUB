@@ -6,8 +6,8 @@ namespace WardriveHub.Services;
 using WardriveHub.Models;
 
 /// <summary>
-/// Persistiert die Einstellungen in data\config.json.
-/// Secrets (Tokens, Keys) werden nie an den Browser zurueckgegeben.
+/// Persists the settings in data\config.json.
+/// Secrets (tokens, keys) are never returned to the browser.
 /// </summary>
 public class SettingsStore
 {
@@ -28,7 +28,7 @@ public class SettingsStore
         EnsureDefaults();
     }
 
-    /// <summary>Beim ersten Start den bekannten CSV-Ordner vorschlagen.</summary>
+    /// <summary>Suggest the well-known CSV folder on first start.</summary>
     private void EnsureDefaults()
     {
         if (_settings.CsvFolders.Length > 0) return;
@@ -45,7 +45,7 @@ public class SettingsStore
         lock (_lock) return Clone(_settings);
     }
 
-    /// <summary>Raw-Werte inkl. Secrets (nur serverseitig verwenden).</summary>
+    /// <summary>Raw values incl. secrets (server side use only).</summary>
     public (AppSettings Settings, string? Secret) GetWithSecret(string targetId, string key)
     {
         lock (_lock)
@@ -90,8 +90,8 @@ public class SettingsStore
     }
 
     /// <summary>
-    /// Speichert die Einstellungen. Secrets werden nur ueberschrieben, wenn ein
-    /// neuer Wert mitgeschickt wird (leerer Wert = unveraendert).
+    /// Saves the settings. Secrets are only overwritten if a
+    /// new value was sent along (empty value = unchanged).
     /// </summary>
     public AppSettings Save(AppSettings incoming, Dictionary<string, Dictionary<string, string>>? newSecrets = null,
         HashSet<string>? clearedSecrets = null)
@@ -127,7 +127,7 @@ public class SettingsStore
 
                 foreach (var (k, v) in t.Values ?? new Dictionary<string, string>())
                 {
-                    // Secret-Felder nur bei gesendeten Werten ueberschreiben.
+                    // Only overwrite secret fields with values that were sent.
                     if (string.IsNullOrEmpty(v)) continue;
                     existing.Values[k] = v;
                 }
@@ -189,7 +189,7 @@ public class SettingsStore
         }
         catch (Exception)
         {
-            // Beschaedigte Config -> Defaults, nicht crashen.
+            // Broken config -> defaults, do not crash.
         }
     }
 

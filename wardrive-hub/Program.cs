@@ -6,7 +6,7 @@ using WardriveHub.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// wwwroot und data immer neben dem Projekt finden.
+// always find wwwroot and data next to the project.
 var contentRoot = Directory.Exists(Path.Combine(AppPaths.Root, "wwwroot"))
     ? AppPaths.Root
     : AppContext.BaseDirectory;
@@ -53,12 +53,12 @@ app.UseStaticFiles(new StaticFileOptions
     }
 });
 
-// ----------------------------------------------------------------- Ziele
+// ----------------------------------------------------------------- Targets
 
 app.MapGet("/api/live/adsb/export", (LiveState live) =>
 {
-    // dump1090-fa JSON - so wie es Muninn ausgibt: das Format, das das
-    // WDGWars-Webformular per Drag&Drop annimmt.
+    // dump1090-style JSON - the way Muninn outputs it: the format that the
+    // WDGWars web form accepts via drag & drop.
     var (list, _) = live.GetAircraft();
     var json = PayloadWriter.WriteDump1090Fa(list);
     var bytes = Encoding.UTF8.GetBytes(json);
@@ -85,7 +85,7 @@ app.MapGet("/api/sent", (SentRegistry sent) => Results.Ok(new
 
 app.MapGet("/api/cells/from-tracks", (TrackStore tracks) =>
 {
-    // Alle Zellenbeobachtungen aus den importierten Tracks einsammeln.
+    // Collect all cell observations from the imported tracks.
     var cells = new Dictionary<string, object>();
     var byPlmn = new Dictionary<string, List<string>>();
 
@@ -197,8 +197,8 @@ app.MapPost("/api/update/apply", async (UpdateChecker upd, IHostApplicationLifet
 
     if (cmd is null) return Results.BadRequest(new { error = "keine Download-URL hinterlegt" });
 
-    // Das Skript wartet auf das Ende dieses Prozesses, ersetzt die Dateien
-    // und startet den Hub neu.
+    // The script waits for the end of this process, replaces the files
+    // and starts the hub again.
     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c \"{cmd}\"")
     {
         UseShellExecute = false,
@@ -230,8 +230,8 @@ app.MapPost("/api/budget/reset", (BudgetTracker budget, ResetBudgetRequest? req)
     return Results.Ok(new { ok = true });
 });
 
-// Firmware-Downloads laufen ueber unseren Server: der Browser darf fremde
-// URLs (GitHub-Releases) wegen CORS nicht direkt holen.
+// Firmware downloads run through our server: the browser may not fetch
+// foreign URLs (GitHub releases) directly because of CORS.
 var firmwareHosts = new[]
 {
     "github.com", "raw.githubusercontent.com", "objects.githubusercontent.com",
@@ -251,8 +251,8 @@ app.MapGet("/api/firmware/file", async (string url, HttpClient http) =>
         if (!resp.IsSuccessStatusCode)
             return Results.BadRequest(new { error = $"HTTP {(int)resp.StatusCode} beim Download" });
 
-        // Vollstaendig lesen: der Response darf nicht disposed werden, bevor
-        // der Stream ausgeliefert ist.
+        // Read fully: the response must not be disposed before
+        // the stream is delivered.
         var bytes = await resp.Content.ReadAsByteArrayAsync();
         var type = resp.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
         return Results.File(bytes, type, Path.GetFileName(uri.LocalPath));
@@ -263,11 +263,11 @@ app.MapGet("/api/firmware/file", async (string url, HttpClient http) =>
     }
 });
 
-// Manifest fuer esp-web-tools: teilt dem Element Firmware und Offset mit.
+// Manifest for esp-web-tools: tells the element firmware and offset.
 app.MapGet("/api/firmware/manifest", (string name, string version, string url, int offset, string chip) =>
 {
     var chipFamily = string.IsNullOrWhiteSpace(chip) ? "ESP32" : chip;
-    // Lokale Pfade direkt verwenden, fremde URLs ueber den Proxy (CORS).
+    // Use local paths directly, foreign URLs via the proxy (CORS).
     var proxied = url.StartsWith("/")
         ? url
         : "/api/firmware/file?url=" + Uri.EscapeDataString(url);
@@ -288,8 +288,8 @@ app.MapGet("/api/firmware/manifest", (string name, string version, string url, i
     return Results.Json(manifest);
 });
 
-// Lokale Firmware zwischenspeichern, damit esp-web-tools sie per URL
-// nachladen kann (Blob-URLs kann das Manifest-Format nicht).
+// Cache local firmware so that esp-web-tools can reload it by URL
+// (the manifest format cannot handle blob URLs).
 app.MapPost("/api/firmware/local", async (HttpRequest request) =>
 {
     if (!request.HasFormContentType) return Results.BadRequest(new { error = "kein multipart-Formular" });
@@ -391,7 +391,7 @@ app.MapGet("/api/live/mesh", (LiveState live) =>
     return Results.Ok(new { Count = list.Count, At = at, Nodes = list });
 });
 
-// ------------------------------------------------------------- Einstellungen
+// ------------------------------------------------------------- Settings
 
 app.MapGet("/api/settings", (SettingsStore store) =>
 {
@@ -433,7 +433,7 @@ app.MapPut("/api/settings", async (HttpRequest request, SettingsStore store) =>
 
     var incoming = new AppSettings
     {
-        // Nur ueberschreiben, was tatsaechlich mitgeschickt wurde.
+        // Only overwrite what was actually sent.
         CsvFolders = body.CsvFolders ?? store.Get().CsvFolders,
         DeleteCsvAfterImport = body.DeleteCsvAfterImport,
         AutoImportOnStart = body.AutoImportOnStart,
@@ -510,8 +510,8 @@ app.MapPost("/api/tracks/import-files", async (HttpRequest request, TrackStore t
     var kind = form["kind"].ToString();
     if (!DataKinds.TryParse(kind, out var dataKind)) dataKind = DataKind.Wardrive;
 
-    // Mehrere Dateien auf einmal: bei ADS-B/Mesh werden sie zu einer Quelle
-    // zusammengefuegt, bei Wardrive als eigene Tracks importiert.
+    // Several files at once: for ADS-B/Mesh they are merged into one source,
+    // for Wardrive they are imported as separate tracks.
     if (dataKind != DataKind.Wardrive)
     {
         var texts = new List<(string, string)>();
@@ -583,9 +583,9 @@ app.MapDelete("/api/tracks/{id}", (string id, bool? deleteSource, TrackStore tra
     return ok ? Results.Ok(new { ok = true }) : Results.NotFound(new { error = "Track nicht gefunden" });
 });
 
-// ------------------------------------------------------------------- Karte
+// ------------------------------------------------------------------- Map
 
-// Punkte als Binärpuffer: "PTS1" | int32 count | count * (float lat, float lon, int32 ts, int32 net)
+// Points as binary buffer: "PTS1" | int32 count | count * (float lat, float lon, int32 ts, int32 net)
 app.MapGet("/api/tracks/{id}/points", (string id, TrackStore tracks) =>
 {
     var track = tracks.Get(id);
@@ -613,7 +613,7 @@ app.MapGet("/api/tracks/{id}/nets", (string id, TrackStore tracks) =>
     return Results.Ok(tracks.GetNets(track));
 });
 
-// Alle Punkte (fuer die Heatmap), auf ein Limit dezimiert.
+// All points (for the heatmap), decimated to a limit.
 app.MapGet("/api/map/points", (int? limit, TrackStore tracks, SettingsStore store) =>
 {
     var max = limit ?? store.Get().Map.PointLimit;
@@ -688,7 +688,7 @@ app.MapGet("/api/upload/status", (UploadQueue queue) => Results.Ok(new
 
 app.MapFallbackToFile("index.html");
 
-// Auto-Import beim Start (optional).
+// Auto import on start (optional).
 var settings = app.Services.GetRequiredService<SettingsStore>();
 var tracks = app.Services.GetRequiredService<TrackStore>();
 if (settings.Get().AutoImportOnStart)

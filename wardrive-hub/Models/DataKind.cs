@@ -1,13 +1,13 @@
 namespace WardriveHub.Models;
 
-/// <summary>Datenart - trennt die drei Welten in Oberflaeche, Karte und Upload.</summary>
+/// <summary>Data kind - separates the three worlds in UI, map and upload.</summary>
 public enum DataKind
 {
-    /// <summary>WiFi/BLE/Cell-CSV (Wigle).</summary>
+    /// <summary>WiFi/BLE/cell CSV (Wigle).</summary>
     Wardrive = 0,
-    /// <summary>Flugzeuge (ADS-B / dump1090 / readsb).</summary>
+    /// <summary>Aircraft (ADS-B / dump1090 / readsb).</summary>
     Adsb = 1,
-    /// <summary>LoRa-Mesh-Knoten (MeshCore / Meshtastic).</summary>
+    /// <summary>LoRa mesh nodes (MeshCore / Meshtastic).</summary>
     Mesh = 2
 }
 

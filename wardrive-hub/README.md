@@ -1,95 +1,95 @@
 # PURE UPLOADER HUB
 
-Lokales Web-Tool (ASP.NET Core 8, laeuft auf `http://localhost:8787`) fuer
-Wardrive-CSVs, ADS-B-Flugzeuge und LoRa-Mesh-Knoten:
+Local web tool (ASP.NET Core 8, runs on `http://localhost:8787`) for wardrive
+CSVs, ADS-B aircraft and LoRa mesh nodes:
 
-* **Import** - CSVs einmalig einlesen, in der App archivieren
-* **Karte** - gefahrene Strecken als Heatmap, dazu Flugzeuge und Mesh-Knoten
-* **Uploader** - denselben Track an mehrere Datenbanken senden, zur Auswahl
-* **Flasher** - MeshCore/Meshtastic/ESP32-Firmware im Browser flashen
-* **Settings** - Credentials, Quellen, COM-Ports, Optionen
+* **Import** - read the CSVs once, archive them inside the app
+* **Map** - the driven routes as a heatmap, plus aircraft and mesh nodes
+* **Uploader** - send the same track to several databases, pick and choose
+* **Flasher** - flash MeshCore/Meshtastic/ESP32 firmware in the browser
+* **Settings** - credentials, sources, COM ports, options
 
-Der wichtigste Punkt: die App kopiert die CSV **einmalig** in ihre eigene
-Datenbank. Danach kannst du die Original-Datei loeschen - Karte, Statistik und
-Upload laufen weiter, weil Rohdaten, GPS-Punkte und die kanonische
-Wigle-1.6-Datei im Projekt gespeichert sind.
+The most important bit: the app copies the CSV **once** into its own database.
+Afterwards you can delete the original file - map, statistics and upload keep
+working, because the raw data, the GPS points and the canonical Wigle 1.6 file
+are stored in the project.
 
 ---
 
-## Drei Datenarten
+## Three data kinds
 
-Umschalter oben auf Dashboard, Uploader und Karte:
+Switcher at the top of dashboard, uploader and map:
 
-| Datenart | Quelle | Ziele |
-|----------|--------|-------|
-| **Wardrive** | CSV-Ordner | WiGLE, WDGWars, Wardrift, OpenCellID, beaconDB, THUGS, WarDrivingMapper, wardriving.cc, OpenWardrive, lokaler Testserver |
-| **ADS-B** | dump1090/readsb-URL, Datei (.json/.log/.sbs) oder Mayhem-Konsole (COM) | WDGWars (Flugzeuge), Wardrift (Flugzeuge) |
-| **Mesh / LoRa** | MeshCore-/Meshtastic-JSON (Datei, URL oder Konsole) | WDGWars (Mesh-Nodes) |
+| Data kind | Source | Targets |
+|-----------|--------|---------|
+| **Wardrive** | CSV folder | WiGLE, WDGWars, Wardrift, OpenCellID, beaconDB, THUGS, WarDrivingMapper, wardriving.cc, OpenWardrive, local test server |
+| **ADS-B** | dump1090/readsb URL, file (.json/.log/.sbs) or Mayhem console (COM) | WDGWars (aircraft), Wardrift (aircraft) |
+| **Mesh / LoRa** | MeshCore/Meshtastic JSON (file, URL or console) | WDGWars (mesh nodes) |
 
 ### ADS-B
 
-Gelesen werden `{"now":…,"aircraft":[…]}` (readsb/tar1090/dump1090),
-`{"ac":[…]}` (ADS-B Exchange v2), `{"acList":[…]}` (VRS), SBS-CSV (`.log`)
-und das Mayhem-Log (`ADSB.TXT`).
+Read: `{"now":…,"aircraft":[…]}` (readsb/tar1090/dump1090), `{"ac":[…]}`
+(ADS-B Exchange v2), `{"acList":[…]}` (VRS), SBS CSV (`.log`) and the Mayhem
+log (`ADSB.TXT`).
 
-Zwei Ziele:
-* **WDGWars** - signierte Envelope: `data = base64(json)`, `nonce` = 16 Hex-Zeichen,
-  `sig = HMAC-SHA256(apiKey, nonce + data)` als Hex. Der Key wird mit dem
-  CSV-Upload geteilt.
-* **Wardrift** - gzip-JSON an `/v1/ingest/signals` (`{"now":…,"aircraft":[…]}`).
+Two targets:
+* **WDGWars** - signed envelope: `data = base64(json)`, `nonce` = 16 hex
+  characters, `sig = HMAC-SHA256(apiKey, nonce + data)` as hex. The key is
+  shared with the CSV upload.
+* **Wardrift** - gzip JSON to `/v1/ingest/signals` (`{"now":…,"aircraft":[…]}`).
 
-Ein Ausreisserfilter (500 km vom Median) verhindert, dass WDGWars den ganzen
-Batch mit *"Geographic span too large"* ablehnt.
+An outlier filter (500 km from the median) prevents WDGWars from rejecting the
+whole batch with *"Geographic span too large"*.
 
 ### Mesh
 
-Gelesen werden MeshCore-Kontaktlisten, Meshtastic-NodeInfos
-(`{"nodes":{…}}`), `map.meshcore.io`-Exporte und Offline-Ping-Logs.
+Read: MeshCore contact lists, Meshtastic node infos (`{"nodes":{…}}`),
+`map.meshcore.io` exports and offline ping logs.
 
-Der Upload nutzt den Slot `meshcore_nodes` in derselben signierten Envelope.
-Wichtig: `type` ist immer `MESHCORE`, `network` ist `meshcore` oder
-`meshtastic`, `node_id` sind 8-16 Hex-Zeichen klein, und die Rolle gehoert in
-`node_type` - sonst akzeptiert der Server den Upload, importiert aber nichts.
+The upload uses the `meshcore_nodes` slot in the same signed envelope.
+Important: `type` is always `MESHCORE`, `network` is `meshcore` or
+`meshtastic`, `node_id` is 8-16 lowercase hex characters, and the role belongs
+in `node_type` - otherwise the server accepts the upload but imports nothing.
 
-### COM-Ports
+### COM ports
 
-Die Erkennung laeuft ueber `Get-PnpDevice -Class Ports` (funktioniert auch bei
-Geraeten, die WMI als "Unknown" fuehrt) und liefert Port, VID/PID und einen
-Chip-Hinweis: CP210x, CH340/CH9102, FTDI, Espressif nativ, Nordic nRF52,
-RP2040, Mayhem.
+Detection runs through `Get-PnpDevice -Class Ports` (also works for devices
+that WMI reports as "Unknown") and returns port, VID/PID and a chip hint:
+CP210x, CH340/CH9102, FTDI, Espressif native, Nordic nRF52, RP2040, Mayhem.
 
 ---
 
 
-## Starten
+## Start
 
 ```
 run.cmd
 ```
 
-Der Browser geht automatisch auf <http://localhost:8787>. Beenden mit `Strg+C`.
+The browser opens automatically at <http://localhost:8787>. Quit with `Ctrl+C`.
 
-Anderer Port:
+Another port:
 
 ```
 set WARDROVE_HUB_PORT=9000
 run.cmd
 ```
 
-oder direkt:
+or directly:
 
 ```
 dotnet run --urls http://localhost:8787
 ```
 
-Fertigbauen (ohne SDK noetig, eigenstaendige .exe):
+Build a standalone executable (no SDK needed):
 
 ```
 build.cmd
 publish\wardrive-hub.exe --urls http://localhost:8787
 ```
 
-Zugriff vom Handy im WLAN (alle Netzwerkkarten, Port bleibt 8787):
+Access from your phone on the same network (all network cards, port stays
+8787):
 
 ```
 run-lan.cmd
@@ -97,132 +97,129 @@ run-lan.cmd
 
 ---
 
-## Ablauf
+## Workflow
 
-1. **Einstellungen** - CSV-Ordner eintragen (Standard:
-   `J:\PURE WARDRIVER\Wigle CVS SAFES`), bei den Zielen die Credentials
-   hinterlegen, "Testen" klicken.
-2. **Dashboard** - "CSV-Ordner scannen". Die CSVs werden eingelesen und in
-   `data\tracks` archiviert. Mit "Original loeschen" raeumt die App die
-   Quelldateien danach weg.
-3. **Karte** - alle Strecken ansehen, einzelne Tracks ein-/ausblenden,
-   Netz-Punkte mit SSID/BSSID/RSSI anklicken.
-4. **Uploader** - Tracks und Ziele waehlen, "Upload starten". Fortschritt und
-   Antworten der Dienste stehen im Protokoll.
+1. **Settings** - enter the CSV folder (default:
+   `J:\PURE WARDRIVER\Wigle CVS SAFES`), store the credentials per target, click
+   "Test".
+2. **Dashboard** - "Scan CSV folder". The CSVs are read in and archived in
+   `data\tracks`. With "delete originals" the app cleans up the source files
+   afterwards.
+3. **Map** - look at all routes, show/hide single tracks, click network points
+   with SSID/BSSID/RSSI.
+4. **Uploader** - pick tracks and targets, "Start upload". Progress and the
+   services' answers are in the log.
 
-Zum Ausprobieren ohne echte Daten: `mock-server.cmd` starten und das Ziel
-**Lokaler Testserver** waehlen. Der Eingang landet in `data\mock\incoming`.
+To try it without real data: start `mock-server.cmd` and choose the target
+**Local test server**. The incoming files land in `data\mock\incoming`.
 
 ---
 
-## Ziele
+## Targets
 
-Fast jede Datenbank nimmt die **Wigle-1.6-CSV** direkt - das ist das
-kanonische Format der App. Was abweicht, erzeugt der Background-Converter im
-Hintergrund (Dateien landen in `data\converted` und werden beim naechsten
-Upload wiederverwendet).
+Almost every database takes the **Wigle 1.6 CSV** directly - that is the
+canonical format of the app. What differs is produced by the background
+converter (files land in `data\converted` and are reused on the next upload).
 
-| Ziel | Format | Auth | Anmerkung |
-|------|--------|------|-----------|
-| WiGLE | Wigle 1.6 CSV | HTTP Basic (Name + Token) | direkt, 180 MB/Datei |
-| WDGWars | Wigle 1.6 CSV | `X-API-Key` | direkt, beide Headerzeilen Pflicht, ~10 000 Zeilen/Teil |
-| Wardrift | Wigle 1.6 CSV **oder** JSON | `X-API-Key` | Modus umschaltbar (`csv` / `json`) |
-| OpenCellID | Cell-CSV (`mcc,mnc,lac,cellid,lon,lat,...`) | Feld `key` | nur Mobilfunk-Zellen, Feld heisst `datafile` |
-| beaconDB | JSON `items[]` | keins | Nachfolger von Mozilla MLS, WiFi+BLE+Zelle |
-| THUGS(red) Wardrive | JSON `observations[]` | `Bearer wdrv_...` | max. 500 Zeilen / 1 MB je Request - **DK-Fokus** (Details unten) |
-| WarDrivingMapper | JSON `records[]` | `Bearer <key>` | max. 500 Zeilen / 256 KB je Request |
-| wardriving.cc | JSON-Array | `Bearer` (optional) | anonym auch moeglich |
-| OpenWardrive | Wigle 1.6 CSV | `Bearer` | Dienst derzeit ausser Betrieb (503) |
-| Lokaler Testserver | Wigle 1.6 CSV | keins | zum Testen, `mock-server.cmd` |
+| Target | Format | Auth | Note |
+|--------|--------|------|------|
+| WiGLE | Wigle 1.6 CSV | HTTP Basic (name + token) | direct, 180 MB per file |
+| WDGWars | Wigle 1.6 CSV | `X-API-Key` | direct, both header rows required, ~10 000 rows per part |
+| Wardrift | Wigle 1.6 CSV **or** JSON | `X-API-Key` | mode switchable (`csv` / `json`) |
+| OpenCellID | cell CSV (`mcc,mnc,lac,cellid,lon,lat,...`) | field `key` | mobile cells only, the field is called `datafile` |
+| beaconDB | JSON `items[]` | none | successor of Mozilla MLS, WiFi+BLE+cell |
+| THUGS(red) Wardrive | JSON `observations[]` | `Bearer wdrv_...` | max. 500 rows / 1 MB per request - **DK focus** (details below) |
+| WarDrivingMapper | JSON `records[]` | `Bearer <key>` | max. 500 rows / 256 KB per request |
+| wardriving.cc | JSON array | `Bearer` (optional) | possible anonymously as well |
+| OpenWardrive | Wigle 1.6 CSV | `Bearer` | service currently down (503) |
+| Local test server | Wigle 1.6 CSV | none | for testing, `mock-server.cmd` |
 
-Neue Ziele kommen in `Services/TargetRegistry.cs` (Eintrag) und
-`Services/TargetUploader.cs` (Payload + HTTP-Aufruf).
+New targets go into `Services/TargetRegistry.cs` (entry) and
+`Services/TargetUploader.cs` (payload + HTTP call).
 
-### THUGS(red) Wardrive - geprueft, aber DK-lastig
+### THUGS(red) Wardrive - tested, but Denmark-heavy
 
-Messung gegen die live API (Bounding-Box-Abfragen, 2026-10-19):
+Measurement against the live API (bounding box queries, 2026-10-19):
 
-| Gebiet | Access Points |
-|--------|---------------|
-| Daenemark | 100.000+ (Antwort-Cap) |
-| Wien | 78.064 |
-| Malmoe | 28.701 |
-| **Deutschland gesamt** | **1** (Berlin, Koeln, Stuttgart, Ruhrgebiet: je 0) |
+| Area | Access points |
+|------|---------------|
+| Denmark | 100 000+ (response cap) |
+| Vienna | 78 064 |
+| Malmö | 28 701 |
+| **Germany in total** | **1** (Berlin, Cologne, Stuttgart, Ruhr area: 0 each) |
 | CH/NL/BE/PL/CZ/NO/FI/UK/FR/IT/US | 0 |
 
-* Das Archiv ist ein Hobby-Projekt der daenischen Community THUGS(red)
-  (395.882 APs, 76 Uploads, 9 Mitwirkende). Die Stats-Seite fuehrt
-  "Outside Denmark" mit ~120.000 Netzwerken als eigene Region.
-* Der groesste Teil kommt von **einem** Mitwirkenden (`B3SK4R`), dessen
-  Fahrten DK, AT und SE abdecken - an seinen SSIDs sieht man sein Auto.
-* **Keine Geo-Sperre:** die Ingest-API prueft nur BSSID/Position/0,0.
-  Deutsche Daten werden also angenommen und erscheinen als "Outside Denmark",
-  aber ohne Postleitzahl/Kommune-Metadaten, weil die Geokodierung
-  daenisch aufgebaut ist.
-* Fuer komplette CSV-Dateien sieht die Doku den Web-Uploader
-  (`/uploads/new`, mit Moderation) vor, nicht die Live-API - die ist fuer
-  Rigs gedacht.
+* The archive is a hobby project of the Danish community THUGS(red)
+  (395 882 APs, 76 uploads, 9 contributors). The stats page lists
+  "Outside Denmark" with ~120 000 networks as its own region.
+* The largest part comes from **one** contributor (`B3SK4R`), whose drives
+  cover DK, AT and SE - you can see his car in the SSIDs.
+* **No geo lock:** the ingest API only checks BSSID/position/0,0. German data
+  is therefore accepted and shows up as "Outside Denmark", but without
+  postcode/municipality metadata, because the geocoding is built Danish.
+* For complete CSV files the docs point at the web uploader (`/uploads/new`,
+  with moderation), not the live API - that one is meant for rigs.
 
-Fazit: technisch moeglich, aber der Nutzen fuer deutsches Coverage ist
-gering. Die wirksamen Ziele fuer DE-Daten sind WiGLE, WDGWars, Wardrift,
-beaconDB und OpenCellID.
+Conclusion: technically possible, but the benefit for German coverage is
+small. The effective targets for German data are WiGLE, WDGWars, Wardrift,
+beaconDB and OpenCellID.
 
 ---
 
-## CSV-Formate
+## CSV formats
 
-Beim Import wird das Format automatisch erkannt:
+The format is detected automatically on import:
 
-* **WiGLE 1.6** - Pre-Header `WigleWifi-1.6,...` + Header
+* **WiGLE 1.6** - pre-header `WigleWifi-1.6,...` + header
   `MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,...`
-* **WiGLE v1** - Header `WigleFi,TestDate,Time,SSID,BSSID,RadioMode,Channel,Latitude,...`
-  (wird auf 1.6 umgerechnet: Kanal -> Frequenz, `Type` -> `AuthMode`, Datum+Zeit -> `FirstSeen`)
-* **generisch** - freie Header mit Latitude/Longitude (Alias-Tabelle in
+* **WiGLE v1** - header `WigleFi,TestDate,Time,SSID,BSSID,RadioMode,Channel,Latitude,...`
+  (converted to 1.6: channel -> frequency, `Type` -> `AuthMode`, date+time -> `FirstSeen`)
+* **generic** - free headers with latitude/longitude (alias table in
   `Services/CsvParser.cs`)
 
-Nicht parsebare Dateien werden uebersprungen, nicht zerstoert.
+Files that cannot be parsed are skipped, not destroyed.
 
-### Tracks zusammenfuehren
+### Merging tracks
 
-Im Uploader lassen sich mehrere Tracks zu **einer** CSV zusammenfuehren
-(Button "Zusammenfuehren", optional ohne Duplikate). Das arbeitet auf dem
-kanonischen Wigle-1.6-Stand und geht daher auch, wenn die Original-CSVs
-schon geloescht sind. Idee uebernommen von
+In the uploader several tracks can be merged into **one** CSV (button
+"Merge", optionally without duplicates). This works on the canonical Wigle 1.6
+state and therefore also works when the original CSVs are already deleted.
+Idea taken from
 [Ringmast4r/csv-merger](https://github.com/Ringmast4r/csv-merger) (MIT).
 
 ---
 
 ## Flasher
 
-Unter **Flasher** flashst du MeshCore-/Meshtastic-/ESP32-Firmware direkt aus
-dem Browser - via Web Serial, ohne Python und ohne esptool.
+Under **Flasher** you flash MeshCore/Meshtastic/ESP32 firmware straight from
+the browser - via Web Serial, without Python and without esptool.
 
-* **Lokale Datei** - eigene `.bin` ziehen
-* **MeshCore** - Releases von `meshcore-dev/MeshCore` laden, Board waehlen
-* **Meshtastic** - Index von `release.meshtastic.org`, je Board die Dateien
-  inkl. Partitions-Offsets
-* **UF2** - nRF52/RP2040 brauchen den Drag-&-Drop-Weg
-* **ESP Web Tools** - der offizielle Espressif-Flasher, liegt lokal im Projekt
+* **Local file** - drop your own `.bin`
+* **MeshCore** - load releases from `meshcore-dev/MeshCore`, pick the board
+* **Meshtastic** - index from `release.meshtastic.org`, per board the files
+  including partition offsets
+* **UF2** - nRF52/RP2040 need the drag & drop way
+* **ESP Web Tools** - the official Espressif flasher, bundled in the project
   (`wwwroot\lib/esp-web-tools`, Apache-2.0)
 
-**Offset frei waehlbar**: Standard `0x0` (zusammengebaute Images), `0x10000`
-fuer reine App-Binaries, oder ein beliebiger Wert - Hex (`0x10000`) oder
-Dezimal. "Offset automatisch waehlen" schlaegt die Vorgabe je Datei.
+**Offset freely selectable**: default `0x0` (merged images), `0x10000` for
+plain app binaries, or any value - hex (`0x10000`) or decimal. "Choose offset
+automatically" overrides the default per file.
 
-**Andere Flasher** (Reiter/Netz): ESPConnect (The Last Outpost Workshop),
+**Other flashers** (tab/network): ESPConnect (The Last Outpost Workshop),
 MeshCore Flasher, Meshtastic Flasher, HaleHound, ESP Web Tools.
 
-Firmware-Downloads laufen ueber den Hub (`/api/firmware/file?url=...`): der
-Browser darf GitHub wegen CORS nicht direkt holen, der Hub laedt sie und
-streamt sie durch.
+Firmware downloads run through the hub (`/api/firmware/file?url=...`): the
+browser may not fetch from GitHub directly because of CORS, so the hub loads
+and streams it.
 
-Voraussetzung: Chrome/Edge und `https://` oder `http://localhost` (Web Serial
-braucht einen sicheren Kontext). Fuer CP210x/CH340 muss der Windows-Treiber
-installiert sein; ESP32-S3 mit native USB bringt Windows mit.
+Requirement: Chrome/Edge and `https://` or `http://localhost` (Web Serial
+needs a secure context). For CP210x/CH340 the Windows driver must be
+installed; ESP32-S3 with native USB is supported by Windows out of the box.
 
-**Eigenes Repo:** `J:\PURE UPLOADER\wardrive-flasher` ist die standalone
-Variante (nur HTML/CSS/JS + vendorisiertes `esptool-js`), direkt fuer
-GitHub Pages geeignet. Pushen:
+**Own repository:** `J:\PURE UPLOADER\wardrive-flasher` is the standalone
+variant (only HTML/CSS/JS + vendored `esptool-js`), ready for GitHub Pages.
+Push it:
 
 ```
 cd J:\PURE UPLOADER\wardrive-flasher
@@ -232,168 +229,165 @@ git commit -m "PURE Flasher: MeshCore/Meshtastic/ESP32 im Browser"
 gh repo create pure-flasher --public --source=. --push
 ```
 
-Dann in den Repo-Einstellungen *Pages* auf *Deploy from a branch* stellen.
+Then set *Pages* to *Deploy from a branch* in the repository settings.
 
-## Favoriten-Upload (Multi-Datei)
+## Favorites upload (multi-file)
 
-Im Uploader gibt es oben die Zeile **Favoriten-Upload**: eine Zeile =
-eine Kombination aus Dateien und Zielen. Beim Start geht alles in einem Zug
-raus - und jedes Ziel nimmt nur die Daten, die zu seiner Datenart passen:
+At the top of the uploader there is the **Favorites upload** row: one row =
+one combination of files and targets. On start everything goes out in one go -
+and each target only receives the data that fits its data kind:
 
 ```
-Favorit "Wardrive + ADSB together"
-  Dateien:  1 CSV (Wigle-Tracks) + ADS-B-Quelle (JSON)
-  Ziele:    WiGLE, WDGWars, WDGWars (Flugzeuge), beaconDB
-  -> WiGLE bekommt die CSV, WDGWars (Flugzeuge) die JSON, beaconDB die CSV
+Favorite "Wardrive + ADSB together"
+  Files:   1 CSV (Wigle tracks) + ADS-B source (JSON)
+  Targets: WiGLE, WDGWars, WDGWars (aircraft), beaconDB
+  -> WiGLE gets the CSV, WDGWars (aircraft) the JSON, beaconDB the CSV
 ```
 
-Quellen pro Zeile: Wigle-CSV (beliebige Tracks), ADS-B-Quelle, Mesh-Quelle.
-Optionen: Original-CSV danach loeschen, oder nur konvertieren (ohne zu senden).
-Gespeichert in `data\config.json` unter `favorites`.
+Sources per row: Wigle CSV (any tracks), ADS-B source, mesh source.
+Options: delete the original CSV afterwards, or only convert (without sending).
+Stored in `data\config.json` under `favorites`.
 
 ---
 
-## Oberflaeche
+## User interface
 
-Vier Seiten plus Flasher, alle mit **Sprachumschaltung DE/EN**:
+Four pages plus the flasher, all with **DE/EN language switch**:
 
-* Die Sprache folgt **automatisch der Systemsprache** des Browsers. Der
-  Schalter `DE | EN` in der Kopfzeile ueberschreibt das dauerhaft
-  (localStorage). Mit `?lang=en` / `?lang=de` laesst sich eine Sprache
-  erzwingen.
-* **Dashboard** - zwei Ansichten: *Kategorien* (eine Datenart im Fokus) und
-  **Full Dash** (alle drei Kategorien nebeneinander in drei Spalten: Kennzahlen,
-  Quelle, Datensaetze und Ziele je Kategorie).
-* **Uploader** - Ziele und Tracks waehlen, Favoriten-Upload, Multi-File-Upload.
-* **Karte** - Tracks, Heatmap, Flugzeuge und Mesh-Knoten je nach Kategorie.
-* **Zellen** - Zellhelfer (siehe unten).
-* **Flasher** - Firmware flashen.
+* The language **follows the system language** of the browser automatically.
+  The `DE | EN` switch in the header overrides it permanently (localStorage).
+  `?lang=en` / `?lang=de` forces a language.
+* **Dashboard** - two views: *Categories* (one data kind in focus) and
+  **Full Dash** (all three kinds side by side in three columns: key figures,
+  source, records and targets per kind).
+* **Uploader** - pick targets and tracks, favorites upload, multi-file upload.
+* **Map** - tracks, heatmap, aircraft and mesh nodes depending on the kind.
+* **Cells** - cell helper (see below).
+* **Flasher** - flash firmware.
 
-### Multi-File-Upload
+### Multi-file upload
 
-Rechts neben der Datenart-Umschaltung: mehrere Dateien auf einmal per
-Drag&Drop oder Dateiauswahl.
+Next to the data kind switch: several files at once via drag & drop or file
+picker.
 
-* **Wardrive** - jede Datei wird ein eigener Track (Import wie aus dem Ordner)
-* **ADS-B / Mesh** - alle Dateien werden zu *einer* Quelle zusammengefuegt
-  (z.B. mehrere tar1090-History-Chunks), je ICAO bzw. Node-ID gewinnt der
-  bessere Datensatz (Position vor allem, dann der juengste)
+* **Wardrive** - every file becomes its own track (import like from the folder)
+* **ADS-B / Mesh** - all files are merged into *one* source (e.g. several
+  tar1090 history chunks), per ICAO resp. node id the better record wins
+  (position first, then the most recent)
 
-Die frisch importierten Tracks werden danach direkt vorausgewahlt - ein Klick
-auf "Upload starten" reicht.
-
----
-
-## Zellturm-Daten: t0stbrot.net
-
-[docs@t0stbrot.net](https://docs.t0stbrot.net/) ist eine freie Community-Datenbank
-fuer Mobilfunk-Zelltuerme (Provider, Tuerme, Messungen) neben IPv4/IPv6- und
-DNS-APIs. Beitragen geht dort nur ueber das Webformular, also ist die
-Anbindung eine **lese-Anbindung**:
-
-* **Kartenlayer "Zellmessungen"** - `GET /api/public/cells/measurements/query.geojsonl`
-  liefert alle Messungen (MCC/MNC/CID/LAC/PCI/ARFCN/dBm) als NDGeoJSON. In der
-  Karte nach PLMN filtern (Voreinstellung 262/1 = Telekom Deutschland) - man
-  sieht damit direkt, wo jemand mit einem Zellsscanner gefahren ist.
-* **Turm & Provider nachschlagen** - im Popup einer Zelle (Wigle-Zellschluessel
-  `MCCMNC_LAC_CellID`) liefert `GET /api/public/cells/info/lte` den Provider
-  ("Telekom.de"), den Turm ("eNB 479") und dessen Position.
-
-Beide Endpunkte sind oeffentlich und ohne Key. `t0stbrot.net` nennt seine
-Endpunkte selbst als "nicht 100 % stabil" - deshalb faellt ein Ausfall der
-Anbindung nicht weiter auf.
-
-### Zellhelfer (Beitrag zu t0stbrot.net)
-
-Unter **Zellen** sammelt der Hub alle Mobilfunk-Zellen aus den importierten
-Wigle-CSVs (Typ GSM/WCDMA/LTE/NR, Schluessel `MCCMNC_LAC_CellID`) und macht
-daraus die fertigen Formularwerte:
-
-* **PLMN-Liste** - die Anbieter fuer das Formularfeld, getrennt durch `;`
-* **Je Zelle** - Cell-ID, LAC, Standard (GSM/UMTS/LTE/NR), Position, dBm
-* **"Pruefen"** - fragt t0stbrot.net ab, welche Zellen dort **schon** einem
-  Turm zugeordnet sind. Nur die restlichen sind einen Beitrag wert.
-* **"Kopieren"** - der fertige Block zum Abtippen
-
-Der Bogen bei t0stbrot.net laeuft ueber die Weboberflaeche (Karte
-rechtsklicken &rarr; *Create Tower*). Der Hub automatisiert die Seite
-**nicht**, er liefert nur die Werte zum Eintragen.
+The freshly imported tracks are preselected afterwards - one click on "Start
+upload" is enough.
 
 ---
 
-## Grenzwerte (wie die Dienste selbst)
+## Cell tower data: t0stbrot.net
 
-| Limit | Wert | Wo |
-|-------|------|-----|
-| Dateigroesse | 9 MB (Dienstlimit 10 MiB) | je Ziel einstellbar (`maxFileMb`) |
-| Zeilen je Datei | 180 000 (Limit 200 000) | `maxRows` |
-| Tagesbudget | 240 MB je Konto und UTC-Tag (Limit 256 MiB) | `dayBudgetMb` |
+[docs@t0stbrot.net](https://docs.t0stbrot.net/) is a free community database
+for mobile cell towers (provider, towers, measurements) next to IPv4/IPv6 and
+DNS APIs. Contributing there only works through the web form, so the
+integration is a **read integration**:
 
-Das Tagesbudget wird je Konto (Bereich) und UTC-Tag in `data\budget.json`
-gezaehlt - ein Neustart setzt es nicht zurueck. Wird es erreicht, bleiben die
-restlichen Dateien liegen und der Auftrag meldet es.
+* **Map layer "Cell measurements"** - `GET /api/public/cells/measurements/query.geojsonl`
+  returns all measurements (MCC/MNC/CID/LAC/PCI/ARFCN/dBm) as NDGeoJSON.
+  Filter by PLMN on the map (default 262/1 = Telekom Germany) - you directly
+  see where somebody drove around with a cell scanner.
+* **Look up tower and provider** - in the popup of a cell (Wigle cell key
+  `MCCMNC_LAC_CellID`) `GET /api/public/cells/info/lte` returns the provider
+  ("Telekom.de"), the tower ("eNB 479") and its position.
 
-Ausserdem: bereits gesendete Flugzeuge werden je Ziel und UTC-Tag gemerkt
-(`data\sent.json`) - Wardrift schreibt ein Flugzeug nur einmal pro Tag gut.
+Both endpoints are public and need no key. `t0stbrot.net` calls its own
+endpoints "not 100 % stable" - which is why an outage does not hurt.
+
+### Cell helper (contribution to t0stbrot.net)
+
+Under **Cells** the hub collects all mobile cells from the imported Wigle CSVs
+(type GSM/WCDMA/LTE/NR, key `MCCMNC_LAC_CellID`) and turns them into the ready
+form values:
+
+* **PLMN list** - the providers for the form field, separated by `;`
+* **Per cell** - cell id, LAC, standard (GSM/UMTS/LTE/NR), position, dBm
+* **"Check"** - asks t0stbrot.net which cells are **already** assigned to a
+  tower. Only the rest are worth a contribution.
+* **"Copy"** - the finished block to type over
+
+The form at t0stbrot.net runs through the web interface (right click the map ->
+*Create Tower*). The hub does **not** automate that page, it only provides the
+values to enter.
 
 ---
 
-## Referenzen und Parität
+## Limits (the same as the services enforce)
 
-Die Umsetzung orientiert sich an drei Projekten von
-[Yggdrasil-AI-labs](https://github.com/Yggdrasil-AI-labs) (alle MIT):
+| Limit | Value | Where |
+|-------|-------|-------|
+| File size | 9 MB (service limit 10 MiB) | configurable per target (`maxFileMb`) |
+| Rows per file | 180 000 (limit 200 000) | `maxRows` |
+| Daily budget | 240 MB per account and UTC day (limit 256 MiB) | `dayBudgetMb` |
+
+The daily budget is counted per account (scope) and UTC day in
+`data\budget.json` - a restart does not reset it. Once it is reached, the
+remaining files stay on disk and the job reports it.
+
+In addition: already sent aircraft are remembered per target and UTC day
+(`data\sent.json`) - Wardrift only accepts an aircraft once per day.
+
+---
+
+## References and parity
+
+The implementation is based on three projects from
+[Yggdrasil-AI-labs](https://github.com/Yggdrasil-AI-labs) (all MIT):
 
 * **Muninn** (`adsb-to-wdgwars`) - ADS-B -> WDGWars
 * **Heimdall** (`meshcore-to-wdgwars`) - Mesh -> WDGWars
-* **gungnir** - HMAC-Transport, Retry, Cooldown
+* **gungnir** - HMAC transport, retry, cooldown
 
-Der eingebaute ADS-B-Parser laeuft gegen die **Original-Testvektoren** von
-Muninn (`tests/fixtures`, 7 Formate: dump1090, NDJSON, SBS, VRS, Stratux,
-Mayhem, tar1090.gz). Ergebnis: **7 von 7 Fixtures byte-identisch** - der
-Selbsttest laeuft in den Einstellungen oder per `GET /api/selftest/adsb`.
+The built-in ADS-B parser runs against the **original test vectors** from
+Muninn (`tests/fixtures`, 7 formats: dump1090, NDJSON, SBS, VRS, Stratux,
+Mayhem, tar1090.gz). Result: **7 of 7 fixtures byte-identical** - the self test
+runs in the settings or via `GET /api/selftest/adsb`.
 
-Uebernommene Details:
+Taken over:
 
-* **Envelope**: `data = base64(json)`, `nonce` = 16 Hex-Zeichen,
-  `sig = HMAC-SHA256(apiKey, nonce + data)` als Hex
-* **Retry**: 3 Versuche, Backoff 2/4/8 s bei 5xx und Netzwerkfehlern,
-  `409 sequence_conflict` wird mit denselben Bytes wiederholt, 4xx nie
-* **Silent-Drop**: ein `200 {"ok":true}` ohne jeden Zaehler gilt als Fehler
-* **Flugzeug-Records**: `icao` (6 Hex gross), `callsign`, `lat`, `lon`,
+* **Envelope**: `data = base64(json)`, `nonce` = 16 hex characters,
+  `sig = HMAC-SHA256(apiKey, nonce + data)` as hex
+* **Retry**: 3 attempts, backoff 2/4/8 s on 5xx and network errors,
+  `409 sequence_conflict` is repeated with the same bytes, never on 4xx
+* **Silent drop**: a `200 {"ok":true}` without any counter counts as an error
+* **Aircraft records**: `icao` (6 hex, upper), `callsign`, `lat`, `lon`,
   `alt_ft`, `speed_kt`, `heading`, `first_seen`, `type` = `ADSB`
-* **Mesh-Records**: `node_id` (8-16 Hex klein), `node_type`, `name`, `lat`,
+* **Mesh records**: `node_id` (8-16 hex, lower), `node_type`, `name`, `lat`,
   `lon`, `rssi`, `first_seen`, `type` = `MESHCORE`, `network` = `meshcore`|`meshtastic`
-* **Ausreisserfilter**: Positionen mehr als 500 km vom Median fliegen raus
-* **JSON-Export**: `GET /api/live/adsb/export` liefert die dump1090-fa-JSON -
-  genau die Datei, die das **WDGWars-Webformular** per Drag&Drop annimmt
+* **Outlier filter**: positions more than 500 km from the median are dropped
+* **JSON export**: `GET /api/live/adsb/export` returns the dump1090-style JSON
+  - exactly the file the **WDGWars web form** accepts via drag & drop
 
 ---
 
 ```
 data\
-  config.json                 Einstellungen inkl. Credentials (lokale Datei)
-  budget.json                 Tagesbudget je Konto und UTC-Tag
-  sent.json                   bereits gesendete Flugzeuge je Tag
+  config.json                 settings incl. credentials (local file)
+  budget.json                 daily budget per account and UTC day
+  sent.json                   aircraft already sent per day
   tracks\
-    index.json                Track-Metadaten
-    <id>.raw.gz               Original-CSV (byte-identisch)
-    <id>.wigle16.gz           kanonische WiGLE-1.6-CSV
-    <id>.pts.bin              GPS-Punkte fuer die Karte
-    <id>.net.gz               Netz-Infos (MAC/SSID/RSSI) fuer die Popups
-  converted\<track>\<ziel>\  erzeugte Ziel-Payloads (Cache des Converters)
-  firmware\                   lokal bereitgestellte Firmware fuer ESP Web Tools
-  mock\incoming\              Eingang des lokalen Testservers
+    index.json                track metadata
+    <id>.raw.gz               original CSV (byte-identical)
+    <id>.wigle16.gz           canonical WiGLE 1.6 CSV
+    <id>.pts.bin              GPS points for the map
+    <id>.net.gz               network info (MAC/SSID/RSSI) for the popups
+  converted\<track>\<target>\ generated target payloads (converter cache)
+  firmware\                   locally served firmware for ESP Web Tools
+  mock\incoming\              incoming files of the local test server
 ```
 
-`data\config.json` enthaelt die API-Keys im Klartext. Sie wird nie an den
-Browser zurueckgegeben (die Oberflaeche zeigt nur "gespeichert") und ist
-durch `.gitignore` ausgeschlossen.
+`data\config.json` contains the API keys in plain text. It is never returned
+to the browser (the UI only shows "saved") and it is excluded by `.gitignore`.
 
 ---
 
-## Verteilung & Updates
+## Distribution & updates
 
-### Release bauen
+### Build a release
 
 ```
 build-release.cmd 1.0.1 ^
@@ -401,116 +395,118 @@ build-release.cmd 1.0.1 ^
   https://<user>.github.io/<repo>/version.json
 ```
 
-Argument 2 ist die Basis, unter der die Releases liegen (dorthin kommt das
-ZIP), Argument 3 die URL der `version.json` auf der Page (die landet im
-Hub unter *Einstellungen -> Version & Updates -> Update-URL*). Ohne die
-beiden Argumente werden Platzhalter verwendet.
+Argument 2 is the base under which the releases live (the ZIP goes there),
+argument 3 the URL of the `version.json` on the page (that one goes into the
+hub under *Settings -> Version & Updates -> Update URL*). Without the two
+arguments placeholders are used.
 
-Erzeugt in `release\`:
+Created in `release\`:
 
-| Datei | Inhalt |
-|-------|--------|
-| `WardriveHub\` | der ganze Programmordner (self-contained, kein .NET noetig) |
-| `WardriveHub-1.0.1.zip` | Update-Paket (ca. 44 MB) |
-| `version.json` | Versionsdatei fuer den Update-Check |
+| File | Content |
+|------|---------|
+| `WardriveHub\` | the whole program folder (self-contained, no .NET needed) |
+| `WardriveHub-1.0.1.zip` | update package (about 44 MB) |
+| `version.json` | version file for the update check |
 
-Die Version wird beim Publish gestempelt (`-p:Version=...`), die `.csproj`
-bleibt unberuehrt. Laufzeitdaten (Credentials, Tracks, Budget) sind **nicht**
-im ZIP - die liegen in `%APPDATA%\WardriveHub\` und bleiben beim Update erhalten.
+The version is stamped during the publish (`-p:Version=...`), the `.csproj`
+stays untouched. Runtime data (credentials, tracks, budget) is **not** in the
+ZIP - it lives in the data folder and survives the update.
 
-### Update-Check einrichten
+### Set up the update check
 
-Die Versionsdatei liegt normalerweise neben dem Flasher auf GitHub Pages:
+The version file normally sits next to the flasher on GitHub Pages:
 
 ```
 https://<user>.github.io/<repo>/version.json
 ```
 
-Inhalt:
+Content:
 
 ```json
 { "version": "1.0.1", "url": "https://github.com/<user>/<repo>/releases/download/v1.0.1/WardriveHub-1.0.1.zip", "notes": "..." }
 ```
 
-Diese URL in **Einstellungen -> Version & Updates -> Update-URL** eintragen
-und *Speichern*. Ab dann prueft der Hub bei jedem Seitenaufruf (Cache 10 min)
-die Version und zeigt oben einen Banner:
+Enter this URL in **Settings -> Version & Updates -> Update URL** and *Save*.
+From then on the hub checks the version on every page load (cache 10 min) and
+shows a banner at the top:
 
 ```
-UPDATE VERFUEGBAR   1.0.1 ist da - installiert: 1.0.0   [Installieren & neu starten] [manuell] [X]
+UPDATE AVAILABLE   1.0.1 is available - installed: 1.0.0   [Install & restart] [manual] [X]
 ```
 
-* **Installieren & neu starten** - laedt das ZIP, legt es in
-  `data\update\stage`, startet `apply-update.cmd`, das auf das Ende des
-  laufenden Prozesses wartet, die Dateien ueber den Programmordner kopiert
-  und den Hub neu startet.
-* **manuell** - oeffnet den Download-Link im Browser.
+* **Install & restart** - loads the ZIP, puts it into `data\update\stage`,
+  starts `apply-update.cmd`, which waits for the running process to end, copies
+  the files over the program folder and restarts the hub.
+* **manual** - opens the download link in the browser.
 
-Die Pruefung laeuft serverseitig (`GET /api/update/check`), der Browser muss
-die Versionsdatei also gar nicht selbst laden. Ist keine Update-URL gesetzt,
-passiert nichts (der Button *Nach Update suchen* meldet dann einen Fehler).
+The check runs server side (`GET /api/update/check`), so the browser does not
+have to load the version file itself. Without an update URL nothing happens
+(the *Check for update* button reports an error).
 
 ### GitHub Pages
 
-`wardrive-flasher\` ist eine eigenstaendige, statische Seite (Flasher +
-`version.json`). Repository auf *Settings -> Pages -> Deploy from a branch*
-stellen, `.nojekyll` ist dabei. Der Flasher laeuft komplett im Browser
-(Web Serial) - keine Installation, kein Python.
+`wardrive-flasher\` is a standalone static page (flasher + `version.json`). Set
+the repository to *Settings -> Pages -> Deploy from a branch*, `.nojekyll` is
+included. The flasher runs completely in the browser (Web Serial) - no
+installation, no Python.
 
-Der Hub selbst laeuft **nicht** auf GitHub Pages: `api.wigle.net`,
-`wdgwars.pl`, `wardrift.net`, `api.beacondb.net` und `t0stbrot.net` senden
-kein `Access-Control-Allow-Origin`, ein reiner Browser-Uploader waere dort
-blockiert. Der Hub bleibt deshalb lokal (oder auf einem eigenen Server) und
-nimmt die Uploads serverseitig vor.
+The hub itself does **not** run on GitHub Pages: `api.wigle.net`,
+`wdgwars.pl`, `wardrift.net`, `api.beacondb.net` and `t0stbrot.net` send no
+`Access-Control-Allow-Origin`, a pure browser uploader would be blocked
+there. The hub therefore stays local (or on your own server) and performs
+the uploads server side.
 
-### Daten und Updates
+### Data and updates
 
-| Ort | Inhalt |
-|-----|--------|
-| `%APPDATA%\WardriveHub\` | Credentials, Tracks, Budget, Credits - bleibt beim Update erhalten |
-| `WARDROVE_HUB_DATA` | Umgebungsvariable: damit liegt der Datenordner woanders, z.B. auf einem anderen Laufwerk |
-| `data\update\stage\` | zwischenzeitlich geladenes Update-ZIP |
-| Programmordner | nur Programmdateien - wird beim Update ersetzt |
+| Place | Content |
+|-------|---------|
+| `%APPDATA%\WardriveHub\` | credentials, tracks, budget, credits - survives the update |
+| `WARDROVE_HUB_DATA` | environment variable: puts the data folder somewhere else, e.g. on another drive |
+| `data\update\stage\` | temporarily downloaded update ZIP |
+| program folder | program files only - replaced by an update |
 
-Fuer einen USB-Stick: Datei `portable.dat` neben die Exe legen, dann liegen
-die Daten in `data\` daneben und wandern beim Start nicht nach `%APPDATA%`.
+For a USB stick: put a file named `portable.dat` next to the executable, then
+the data lives in `data\` next to it and does not move to `%APPDATA%`.
 
 ---
 
-* .NET 8 / ASP.NET Core Minimal API, keine externen Pakete
+## Tech
+
+* .NET 8 / ASP.NET Core Minimal API, no external packages
 * Frontend: Vanilla JS + Leaflet 1.9.4 (+ leaflet.heat, MapLibre optional)
-* Karte: Esri Dark Gray Canvas (ohne Key), OpenFreeMap-Vektor und OSM als Ebenen
-* Punkte werden als Binärpuffer (`PTS1`) ausgeliefert - schnell bei vielen Punkten
-* Style-Mix aus wdgwars.pl (Orbitron / Share Tech Mono, Cyan, Scanlines) und dem
-  RocketGod-wdgwars-uploader-WebUI (Eck-Ticks, Verlaufstexte, Grid-Overlay)
+* Map: Esri Dark Gray Canvas (no key), OpenFreeMap vector and OSM as layers
+* Points are delivered as binary buffer (`PTS1`) - fast with many points
+* Style mix from wdgwars.pl (Orbitron / Share Tech Mono, cyan, scanlines) and
+  the RocketGod wdgwars-uploader web UI (corner ticks, history texts, grid
+  overlay)
 
-### API (lokal)
+### API (local)
 
-| Endpunkt | Zweck |
-|----------|-------|
-| `GET /api/targets` | Ziel-Liste mit Credential-Status und Datenart |
-| `GET/PUT /api/settings` | Einstellungen (Secrets maskiert) |
-| `POST /api/settings/test` | Credential-Test je Ziel |
-| `GET /api/ports` | erkannte COM-Ports mit VID/PID |
-| `GET /api/selftest/adsb` | Parity-Test gegen die Muninn-Fixtures |
-| `GET /api/budget` | Tagesbudget je Konto |
-| `GET /api/sent` | heute bereits gesendete Datensaetze |
-| `POST /api/scan/adsb` | ADS-B-Quelle einlesen |
-| `POST /api/scan/mesh` | Mesh-Quelle einlesen |
-| `GET /api/live/adsb` | letzter Flugzeug-Scan |
-| `GET /api/live/adsb/export` | dump1090-fa JSON (Webformular) |
-| `GET /api/live/mesh` | letzter Mesh-Scan |
-| `GET /api/firmware/file?url=` | Firmware-Proxy (CORS) |
-| `GET /api/firmware/manifest` | Manifest fuer ESP Web Tools |
-| `GET /api/tracks` | importierte Tracks |
-| `POST /api/tracks/import` | Ordner scannen |
-| `POST /api/tracks/import-files` | Datei-Upload |
-| `POST /api/tracks/merge` | mehrere Tracks zusammenfuehren |
-| `DELETE /api/tracks/{id}` | Track loeschen |
-| `GET /api/tracks/{id}/points` | GPS-Punkte (binär) |
-| `GET /api/map/points` | alle Punkte fuer die Heatmap (binär) |
-| `POST /api/upload` | Auftrag starten (`kind: wardrive \| adsb \| mesh`) |
-| `GET /api/upload/status` | Fortschritt + Protokoll |
-| `GET /api/version` | installierte Version, Datenpfad, Update-URL |
-| `GET /api/update/check` | Versionsdatei pruefen (`?force=true` ohne Cache) |
-| `POST /api/update/apply` | Update herunterladen, Programme ersetzen, neu starten |
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/targets` | target list with credential status and data kind |
+| `GET/PUT /api/settings` | settings (secrets masked) |
+| `POST /api/settings/test` | credential test per target |
+| `GET /api/ports` | detected COM ports with VID/PID |
+| `GET /api/selftest/adsb` | parity test against the Muninn fixtures |
+| `GET /api/budget` | daily budget per account |
+| `GET /api/sent` | records already sent today |
+| `POST /api/scan/adsb` | read the ADS-B source |
+| `POST /api/scan/mesh` | read the mesh source |
+| `GET /api/live/adsb` | last aircraft scan |
+| `GET /api/live/adsb/export` | dump1090-style JSON (web form) |
+| `GET /api/live/mesh` | last mesh scan |
+| `GET /api/firmware/file?url=` | firmware proxy (CORS) |
+| `GET /api/firmware/manifest` | manifest for ESP Web Tools |
+| `GET /api/tracks` | imported tracks |
+| `POST /api/tracks/import` | scan a folder |
+| `POST /api/tracks/import-files` | file upload |
+| `POST /api/tracks/merge` | merge several tracks |
+| `DELETE /api/tracks/{id}` | delete a track |
+| `GET /api/tracks/{id}/points` | GPS points (binary) |
+| `GET /api/map/points` | all points for the heatmap (binary) |
+| `POST /api/upload` | start a job (`kind: wardrive \| adsb \| mesh`) |
+| `GET /api/upload/status` | progress + log |
+| `GET /api/version` | installed version, data path, update URL |
+| `GET /api/update/check` | check the version file (`?force=true` without cache) |
+| `POST /api/update/apply` | download the update, replace the files, restart |

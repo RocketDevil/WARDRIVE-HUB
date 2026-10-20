@@ -8,16 +8,16 @@ namespace WardriveHub.Services;
 using WardriveHub.Models;
 
 /// <summary>
-/// Persistiert die importierten Tracks.
+/// Persists the imported tracks.
 ///
-/// Pro Track werden vier Dateien abgelegt:
-///   &lt;id&gt;.raw.gz        - die Original-CSV (byte-identisch, fuer "asis"-Uploads)
-///   &lt;id&gt;.wigle16.gz   - die kanonische WiGLE-1.6-CSV (Basis fuer alle Konverter)
-///   &lt;id&gt;.pts.bin       - die GPS-Punkte fuer die Karte
-///   &lt;id&gt;.net.gz        - die Netz-Infos (MAC/SSID/RSSI) fuer die Popup-Anzeige
+/// Four files are stored per track:
+///   &lt;id&gt;.raw.gz        - the original CSV (byte-identical, for "as is" uploads)
+///   &lt;id&gt;.wigle16.gz   - the canonical WiGLE 1.6 CSV (base for all converters)
+///   &lt;id&gt;.pts.bin       - the GPS points for the map
+///   &lt;id&gt;.net.gz        - the network info (MAC/SSID/RSSI) for the popup display
 ///
-/// Dadurch koennen die Original-CSVs nach dem Import geloescht werden - die
-/// Strecke bleibt auf der Karte und ist weiterhin uploadbar.
+/// That way the original CSVs can be deleted after the import - the
+/// route stays on the map and is still uploadable.
 /// </summary>
 public sealed class TrackStore
 {
@@ -85,7 +85,7 @@ public sealed class TrackStore
             {
                 try
                 {
-                    // Nur loeschen, wenn der Track wirklich gespeichert ist.
+                    // Only delete if the track was really stored.
                     var id = ComputeId(file);
                     if (Get(id) is not null)
                     {
@@ -126,7 +126,7 @@ public sealed class TrackStore
         return result;
     }
 
-    /// <summary>Importiert eine CSV-Datei. Gibt null zurueck, wenn nichts parsebar war.</summary>
+    /// <summary>Imports a CSV file. Returns null if nothing was parseable.</summary>
     public (TrackInfo? Track, bool IsNew) ImportFile(string path)
     {
         var raw = File.ReadAllBytes(path);
@@ -153,7 +153,7 @@ public sealed class TrackStore
 
         var canonical = PayloadWriter.WriteWigle16(parsed.Observations);
 
-        // Netze (MAC/SSID) deduplizieren, Punkte referenzieren den Index.
+        // Deduplicate networks (MAC/SSID), the points reference the index.
         var nets = new List<NetInfo>();
         var netIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var points = new List<(double lat, double lon, long ts, int net)>();
@@ -227,9 +227,9 @@ public sealed class TrackStore
     }
 
     /// <summary>
-    /// Fuehrt mehrere Tracks zu einem neuen zusammen (Idee: Ringmast4r/csv-merger).
-    /// Arbeitet auf dem kanonischen Wigle-1.6-Stand - geht also auch, wenn die
-    /// Original-CSVs schon geloescht wurden. Duplikate koennen entfernt werden.
+    /// Merges several tracks into a new one (idea: Ringmast4r/csv-merger).
+    /// It works on the canonical Wigle 1.6 state - so it also works when the
+    /// original CSVs are already deleted. Duplicates can be removed.
     /// </summary>
     public TrackInfo? MergeTracks(IEnumerable<string> ids, bool removeDuplicates, string name = "merged")
     {
@@ -267,7 +267,7 @@ public sealed class TrackStore
 
         var id = ComputeId(name + ".csv", System.Text.Encoding.UTF8.GetBytes(merged));
 
-        // Punkte und Netze neu berechnen
+        // Recompute points and networks
         var parsed = CsvParser.Parse(merged);
         var nets = new List<NetInfo>();
         var netIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -359,7 +359,7 @@ public sealed class TrackStore
         return true;
     }
 
-    // ------------------------------------------------------------- Zugriff
+    // ------------------------------------------------------------- Access
 
     public byte[] GetRawBytes(TrackInfo track)
     {
@@ -368,7 +368,7 @@ public sealed class TrackStore
         return ReadGz(p);
     }
 
-    /// <summary>Die kanonische WiGLE-1.6-CSV (dekomprimiert).</summary>
+    /// <summary>The canonical WiGLE 1.6 CSV (decompressed).</summary>
     public string GetCanonicalText(TrackInfo track)
     {
         var p = Path.Combine(AppPaths.TracksDir, track.CanonicalFile);
@@ -411,7 +411,7 @@ public sealed class TrackStore
         }
     }
 
-    // ------------------------------------------------------------- Dateien
+    // ------------------------------------------------------------- Files
 
     private static void WriteGz(string path, byte[] data)
     {
@@ -465,15 +465,15 @@ public sealed class TrackStore
         }
         catch (EndOfStreamException)
         {
-            // Aeltere Punkt-Dateien hatten 16 Byte je Punkt (int-Zeitstempel).
-            // Dann lieber die vorhandenen Punkte lesen als gar keine.
+            // Older point files had 16 bytes per point (int timestamp).
+            // Then read the existing points rather than none at all.
             var legacy = ReadPointsLegacy(path);
             return legacy;
         }
         return arr;
     }
 
-    /// <summary>Leser fuer das alte 16-Byte-Punktfomat (float,float,int,int).</summary>
+    /// <summary>Reader for the old 16-byte point format (float,float,int,int).</summary>
     private static (double lat, double lon, long ts, int net)[] ReadPointsLegacy(string path)
     {
         try
@@ -500,7 +500,7 @@ public sealed class TrackStore
     {
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
             return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-        // UTF-8 mit Fallback auf Latin1, falls die Dekodierung scheitert.
+        // UTF-8 with fallback to Latin1 if the decoding fails.
         try
         {
             var strict = new UTF8Encoding(false, true);
@@ -557,15 +557,15 @@ public sealed class TrackStore
         }
     }
 
-    // ------------------------------------------------------------- Reparatur
+    // ------------------------------------------------------------- Repair
 
     /// <summary>
-    /// Baut den Index aus vorhandenen Archiven neu auf, falls Eintraege fehlen.
+    /// Rebuilds the index from the existing archives if entries are missing.
     ///
-    /// Das passiert, wenn der Index verloren geht (z.B. beim Umzug der Daten
-    /// nach %APPDATA%) oder wenn Archive aus einer aelteren Version stammen,
-    /// deren Dateinamen kein Hash-Suffix hatten. Ohne diesen Schritt waeren
-    /// die importierten Strecken unsichtbar, obwohl die Dateien da sind.
+    /// That happens when the index gets lost (e.g. while moving the data
+    /// to %APPDATA%) or when the archives come from an older version
+    /// whose file names had no hash suffix. Without this step the
+    /// imported routes would be invisible even though the files are there.
     /// </summary>
     private void RepairIndex()
     {
@@ -584,7 +584,7 @@ public sealed class TrackStore
 
                 lock (_lock) { if (_tracks.Any(t => t.Id == id)) continue; }
 
-                // Nur vollstaendige Archive benutzen (roh + kanonisch + Punkte)
+                // Only use complete archives (raw + canonical + points)
                 var canonical = Path.Combine(AppPaths.TracksDir, id + ".wigle16.gz");
                 var points = Path.Combine(AppPaths.TracksDir, id + ".pts.bin");
                 if (!File.Exists(canonical) || !File.Exists(points)) continue;
@@ -654,8 +654,8 @@ public sealed class TrackStore
             var netFile = Path.Combine(AppPaths.TracksDir, id + ".net.gz");
             WriteGz(netFile, JsonSerializer.SerializeToUtf8Bytes(nets, JsonOpts));
 
-            // Punkt- und kanonische Datei neu schreiben: Archive aus aelteren
-            // Versionen hatten ein anderes Format und waeren sonst unlesbar.
+            // Rewrite the point and canonical file: archives from older
+            // versions had a different format and would be unreadable.
             WritePoints(pointsFile, pts);
             WriteGz(canonical, Encoding.UTF8.GetBytes(PayloadWriter.WriteWigle16(parsed.Observations)));
 

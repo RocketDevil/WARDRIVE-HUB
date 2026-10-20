@@ -7,11 +7,11 @@ namespace WardriveHub.Services;
 using WardriveHub.Models;
 
 /// <summary>
-/// Parity-Test gegen die Testvektoren von Muninn (Yggdrasil-AI-labs/adsb-to-wdgwars).
+/// Parity test against the test vectors of Muninn (Yggdrasil-AI-labs/adsb-to-wdgwars).
 ///
-/// Die Fixtures liegen in tests\fixtures und bestehen aus je einer Eingabedatei
-/// und der erwarteten dump1090-fa-Ausgabe (*.wdgwars.json). Der Test vergleicht
-/// Feld fuer Feld: hex, flight, lat, lon, alt_baro, gs, track.
+/// The fixtures live in tests\fixtures and consist of one input file each
+/// and the expected dump1090-style output (*.wdgwars.json). The test compares
+/// field by field: hex, flight, lat, lon, alt_baro, gs, track.
 /// </summary>
 public sealed class ParityTest
 {
@@ -46,7 +46,7 @@ public sealed class ParityTest
             var name = Path.GetFileName(expected);
             var stem = name[..^".wdgwars.json".Length];
 
-            // Eingabedatei: bevorzugt gleicher Name, sonst .gz-/Text-Variante
+            // input file: prefer the same name, otherwise the .gz/text variant
             var input = Path.Combine(_dir, stem);
             if (!File.Exists(input)) input = Path.Combine(_dir, stem + ".json.gz");
             if (!File.Exists(input)) input = Path.Combine(_dir, stem + ".gz");

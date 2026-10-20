@@ -3,18 +3,18 @@ using System.Text.Json;
 namespace WardriveHub.Services;
 
 /// <summary>
-/// Prueft, ob eine neuere Version verfuegbar ist.
+/// Checks whether a newer version is available.
 ///
-/// Die Versionsdatei liegt beim Anbieter (z.B. raw.githubusercontent.com) und
-/// sieht so aus:
+/// The version file lies at the provider (e.g. raw.githubusercontent.com) and
+/// looks like this:
 /// <code>
 /// {
 ///   "version": "1.2.0",
 ///   "url": "https://.../WardriveHub-1.2.0.zip",
-///   "notes": "Was sich geaendert hat"
+///   "notes": "What has changed"
 /// }
 /// </code>
-/// Geprueft wird serverseitig, damit der Browser keine CORS-Probleme bekommt.
+/// It is checked server side so that the browser runs into no CORS problems.
 /// </summary>
 public sealed class UpdateChecker
 {
@@ -50,7 +50,7 @@ public sealed class UpdateChecker
         if (url.Length == 0)
             return new UpdateResult { Current = current, Latest = current };
 
-        // 10 Minuten cachen, damit jeder Seitenaufruf nicht neu fragt.
+        // cache for 10 minutes so that every page load does not ask again.
         if (!force && _cached is not null && (DateTimeOffset.Now - _checkedAt).TotalMinutes < 10)
             return _cached;
 
@@ -84,7 +84,7 @@ public sealed class UpdateChecker
         return result;
     }
 
-    /// <summary>Vergleicht zwei Punktversionen: 1 > 0.9, 1.2 > 1.10 ist falsch.</summary>
+    /// <summary>Compares two point versions: 1 &gt; 0.9, 1.2 &gt; 1.10 is wrong.</summary>
     public static int Compare(string a, string b)
     {
         var pa = a.Split('.', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, out var v) ? v : 0).ToArray();
@@ -99,9 +99,9 @@ public sealed class UpdateChecker
     }
 
     /// <summary>
-    /// Laedt die neue Version herunter, entpackt sie und schreibt ein Skript,
-    /// das die Dateien im Programmordner ersetzt und den Hub neu startet.
-    /// Gibt den Pfad des Skripts zurueck.
+    /// Downloads the new version, unpacks it and writes a script
+    /// that replaces the files in the program folder and restarts the hub.
+    /// Returns the path of the script.
     /// </summary>
     public async Task<string?> StageAsync(UpdateResult info, CancellationToken ct = default)
     {
@@ -123,7 +123,7 @@ public sealed class UpdateChecker
         if (Directory.Exists(stage)) Directory.Delete(stage, true);
         System.IO.Compression.ZipFile.ExtractToDirectory(zip, stage);
 
-        // Liegt in der ZIP genau ein Ordner, wird dessen Inhalt verwendet.
+        // If the ZIP contains exactly one folder, its content is used.
         var entries = Directory.GetFileSystemEntries(stage);
         var src = entries.Length == 1 && Directory.Exists(entries[0]) ? entries[0] : stage;
 

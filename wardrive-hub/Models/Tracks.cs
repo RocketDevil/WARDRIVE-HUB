@@ -23,7 +23,7 @@ public class TrackInfo
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
-    /// <summary>Woher die Datei kam (kann später gelöscht werden).</summary>
+    /// <summary>Where the file came from (can be deleted later).</summary>
     public string SourcePath { get; set; } = "";
     public string SourceFile { get; set; } = "";
     public long SourceBytes { get; set; }
@@ -36,13 +36,13 @@ public class TrackInfo
     public double? MinLon { get; set; }
     public double? MaxLat { get; set; }
     public double? MaxLon { get; set; }
-    /// <summary>Erkanntes Quellformat: wigle16 | wigle1 | generic | unknown</summary>
+    /// <summary>Detected source format: wigle16 | wigle1 | generic | unknown</summary>
     public string Format { get; set; } = "unknown";
     public int CellCount { get; set; }
     public bool SourceStillExists { get; set; }
     public Dictionary<string, TargetUploadState> Uploads { get; set; } = new();
 
-    /// <summary>Dateinamen im data\tracks-Ordner (Original, kanonisch, Punkte, Netze).</summary>
+    /// <summary>File names in the data\tracks folder (original, canonical, points, networks).</summary>
     public string RawFile { get; set; } = "";
     public string CanonicalFile { get; set; } = "";
     public string PointsFile { get; set; } = "";
@@ -70,15 +70,15 @@ public class UploadJobRequest
     public string[] Targets { get; set; } = Array.Empty<string>();
     public string[] TrackIds { get; set; } = Array.Empty<string>();
     public bool DeleteSourceCsv { get; set; }
-    /// <summary>"upload" (Standard) oder "convert" - nur die Datei erzeugen, nicht senden.</summary>
+    /// <summary>"upload" (default) or "convert" - only build the file, do not send it.</summary>
     public string Mode { get; set; } = "upload";
-    /// <summary>Welche Datenart: Wardrive, Adsb oder Mesh.</summary>
+    /// <summary>Which data kind: Wardrive, Adsb or Mesh.</summary>
     public DataKind Kind { get; set; } = DataKind.Wardrive;
-    /// <summary>Mehrere Datenarten in einem Auftrag (Favoriten-Upload).</summary>
+    /// <summary>Several data kinds in one job (favorites upload).</summary>
     public DataKind[] Kinds { get; set; } = { DataKind.Wardrive };
-    /// <summary>Ein gespeicherter Favorit, der diesen Auftrag ausgeloest hat.</summary>
+    /// <summary>A saved favorite that triggered this job.</summary>
     public string? FavoriteId { get; set; }
-    /// <summary>Ziel -&gt; Format-Override (asis | wigle16 | wigle1 | auto)</summary>
+    /// <summary>Target -&gt; format override (asis | wigle16 | wigle1 | auto)</summary>
     public Dictionary<string, string> Formats { get; set; } = new();
 }
 

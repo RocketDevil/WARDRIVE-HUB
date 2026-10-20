@@ -6,16 +6,16 @@ namespace WardriveHub.Services;
 using WardriveHub.Models;
 
 /// <summary>
-/// Liest Flugzeug-Daten in den Formaten, die Muninn (Yggdrasil-AI-labs) liest:
+/// Reads aircraft data in the formats that Muninn (Yggdrasil-AI-labs) reads:
 ///  - readsb / tar1090 / dump1090:  { "now": ..., "aircraft": [ ... ] }
 ///  - ADS-B Exchange v2:            { "ac": [ ... ] }
-///  - NDJSON (readsb --json-port):  ein JSON-Objekt pro Zeile
+///  - NDJSON (readsb --json-port):  one JSON object per line
 ///  - VRS AircraftList.json:        { "acList": [ { "Icao":.., "Lat":.., "Long":.. } ] }
 ///  - Stratux /traffic:             { "00ABD971": { "Icao_addr": .., "Lat": .. } }
 ///  - SBS/BaseStation CSV (.log, .sbs)
-///  - PortaPack Mayhem-Log (ADSB.TXT)
+///  - PortaPack Mayhem log (ADSB.TXT)
 ///
-/// Wie Muninn werden die Meldungen je ICAO zu einem Datensatz zusammengefasst.
+/// Like Muninn, the messages are summarized per ICAO into one record.
 /// </summary>
 public static class AdsbParser
 {
@@ -40,8 +40,8 @@ public static class AdsbParser
 
         if (trimmed.StartsWith("{"))
         {
-            // Ein JSON-Objekt: je nach Inhalt Stratux, VRS, dump1090 oder ADSBX.
-            // NDJSON (mehrere Objekte) faellt hier durch - dann unten als Zeilen.
+            // One JSON object: depending on the content Stratux, VRS, dump1090 or ADSBX.
+            // NDJSON (several objects) falls through here - then as lines below.
             try
             {
                 using var probe = JsonDocument.Parse(trimmed);
@@ -51,7 +51,7 @@ public static class AdsbParser
                     if (root.TryGetProperty("acList", out _)) return ParseVrs(text);
                     if (root.TryGetProperty("aircraft", out _)) return ParseDump1090(text);
                     if (root.TryGetProperty("ac", out _)) return ParseAdsbx(text);
-                    // Stratux-Dict: Werte sind Objekte mit Icao_addr
+                    // Stratux dict: the values are objects with Icao_addr
                     foreach (var p in root.EnumerateObject())
                     {
                         if (p.Value.ValueKind == JsonValueKind.Object && p.Value.TryGetProperty("Icao_addr", out _))
@@ -66,7 +66,7 @@ public static class AdsbParser
             }
         }
 
-        // Zeilenweise JSON?
+        // JSON line by line?
         var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         if (lines.Length > 0 && lines[0].TrimStart().StartsWith("{"))
             return ParseNdjson(text);
@@ -126,7 +126,7 @@ public static class AdsbParser
         return list;
     }
 
-    /// <summary>NDJSON: ein JSON-Objekt pro Zeile (readsb --json-port).</summary>
+    /// <summary>NDJSON: one JSON object per line (readsb --json-port).</summary>
     public static List<AircraftRecord> ParseNdjson(string text)
     {
         var list = new List<AircraftRecord>();
@@ -224,7 +224,7 @@ public static class AdsbParser
             var el = p.Value;
             if (el.ValueKind != JsonValueKind.Object) continue;
 
-            // Icao_addr ist eine Zahl: 00ABD971 -> 11262321 -> "00abd971"
+            // Icao_addr is a number: 00ABD971 -> 11262321 -> "00abd971"
             var hex = "";
             var addr = GetDouble(el, "Icao_addr", "IcaoAddr");
             if (addr.HasValue)
@@ -256,9 +256,9 @@ public static class AdsbParser
     // ------------------------------------------------------------- SBS
 
     /// <summary>
-    /// SBS/BaseStation CSV: 22 Spalten, Feld 4 = Hex, 14/15 = Lat/Lon.
-    /// Die Meldungstypen (1 = Ident, 3 = Position, 4 = Velocity) werden je
-    /// Flugzeug zusammengefasst.
+    /// SBS/BaseStation CSV: 22 columns, field 4 = hex, 14/15 = lat/lon.
+    /// The message types (1 = ident, 3 = position, 4 = velocity) are
+    /// summarized per aircraft.
     /// </summary>
     public static List<AircraftRecord> ParseSbs(string text)
     {
@@ -322,9 +322,9 @@ public static class AdsbParser
     // ------------------------------------------------------------- Mayhem
 
     /// <summary>
-    /// PortaPack-Mayhem-Log:
+    /// PortaPack Mayhem log:
     /// "8DA39EF2... ICAO:A39EF2 EJM333 Alt:40000 Lat:41.65 Lon:-81.97 Type:1 Hdg:286 GS:393 Vrate:-128"
-    /// Auch die RocketGod-Variante mit Zeitstempel und [Rufzeichen] wird gelesen.
+    /// The RocketGod variant with timestamp and [callsign] is read as well.
     /// </summary>
     public static List<AircraftRecord> ParseMayhem(string text)
     {
@@ -339,8 +339,8 @@ public static class AdsbParser
             var icao = Match(line, @"ICAO:([0-9A-Fa-f]{5,6})");
             if (icao.Length == 0) continue;
 
-            // Muninn verlangt das Label "GS:" - Zeilen mit "Spd:" (andere
-            // H4M-Variante) werden verworfen.
+            // Muninn requires the label "GS:" - lines with "Spd:" (the other
+            // H4M variant) are dropped.
             if (!line.Contains("GS:")) continue;
 
             icao = icao.ToLowerInvariant();
@@ -352,12 +352,12 @@ public static class AdsbParser
                 order.Add(icao);
             }
 
-            // Rufzeichen: entweder [RUFZEICHEN] oder der erste freie Token
-            // nach "ICAO:xxx" (Labels wie "Squawk:1234" enthalten einen Doppelpunkt).
+            // Callsign: either [CALLSIGN] or the first free token
+            // after "ICAO:xxx" (labels like "Squawk:1234" contain a colon).
             var call = Match(line, @"\[([A-Za-z0-9 \-]{2,8})\]");
             if (call.Length == 0)
             {
-                // Rest der Zeile hinter "ICAO:<hex>"
+                // Rest of the line behind "ICAO:<hex>"
                 var mAfter = System.Text.RegularExpressions.Regex.Match(line,
                     @"ICAO:[0-9A-Fa-f]{5,6}\s+(.*)$");
                 var after = mAfter.Success ? mAfter.Groups[1].Value : "";
@@ -380,7 +380,7 @@ public static class AdsbParser
             var sq = Match(line, @"Squawk:(\d+)");
             if (sq.Length > 0) rec.Squawk = sq;
 
-            // Zeitstempel (RocketGod-Variante): 14 Ziffern am Zeilenanfang
+            // Timestamp (RocketGod variant): 14 digits at the start of the line
             if (line.Length >= 14 && long.TryParse(line[..14], out var ts))
             {
                 if (DateTimeOffset.TryParseExact(line[..14], "yyyyMMddHHmmss", CultureInfo.InvariantCulture,
@@ -405,7 +405,7 @@ public static class AdsbParser
             ? d : null;
     }
 
-    // ------------------------------------------------------------- Helfer
+    // ------------------------------------------------------------- Helpers
 
     public static string? GetString(JsonElement el, params string[] names)
     {

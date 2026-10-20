@@ -5,8 +5,8 @@ namespace WardriveHub.Services;
 using WardriveHub.Models;
 
 /// <summary>
-/// Haelt den letzten Scan je Datenart (Flugzeuge, Mesh-Knoten) im Speicher
-/// und auf der Platte, damit die Karte sie auch nach einem Neustart zeigt.
+/// Keeps the last scan per data kind (aircraft, mesh nodes) in memory
+/// and on disk, so that the map shows them even after a restart.
 /// </summary>
 public sealed class LiveState
 {
@@ -64,7 +64,7 @@ public sealed class LiveState
 
     // ------------------------------------------------------------- Scans
 
-    /// <summary>Liest die konfigurierte ADS-B-Quelle ein.</summary>
+    /// <summary>Reads the configured ADS-B source.</summary>
     public ScanResult ScanAdsb()
     {
         var cfg = _settings.Get().Adsb;
@@ -119,7 +119,7 @@ public sealed class LiveState
         return res;
     }
 
-    /// <summary>Liest die konfigurierte Mesh-Quelle ein.</summary>
+    /// <summary>Reads the configured mesh source.</summary>
     public ScanResult ScanMesh()
     {
         var cfg = _settings.Get().Mesh;
@@ -175,9 +175,9 @@ public sealed class LiveState
     }
 
     /// <summary>
-    /// Liest mehrere Dateien auf einmal ein und fuegt sie zu einer Quelle
-    /// zusammen (z.B. mehrere tar1090-History-Chunks oder mehrere
-    /// dump1090-Snapshots zu einem Flugzeug-Satz).
+    /// Reads several files at once and merges them into one source
+    /// (e.g. several tar1090 history chunks or several
+    /// dump1090 snapshots into one set of aircraft).
     /// </summary>
     public ScanResult LoadFiles(DataKind kind, IEnumerable<(string Name, string Text)> files)
     {
@@ -196,7 +196,7 @@ public sealed class LiveState
                 var all = new List<AircraftRecord>();
                 foreach (var f in list) all.AddRange(AdsbParser.ParseAny(f.Text));
 
-                // je ICAO der beste Datensatz: Position gewinnt, dann der juengste
+                // per ICAO the best record wins: position first, then the most recent
                 var merged = new Dictionary<string, AircraftRecord>(StringComparer.OrdinalIgnoreCase);
                 foreach (var a in all)
                 {
@@ -222,7 +222,7 @@ public sealed class LiveState
                     var key = string.IsNullOrEmpty(n.NodeId) ? n.Name : n.NodeId;
                     if (key.Length == 0) continue;
                     if (!merged.TryGetValue(key, out var cur)) { merged[key] = n; continue; }
-                    // Position und Name vom besseren Datensatz uebernehmen
+                    // take position and name from the better record
                     if (n.HasPosition && !cur.HasPosition) { n.Name = cur.Name.Length > 0 ? cur.Name : n.Name; merged[key] = n; }
                     else if (n.HasPosition && cur.HasPosition && (n.FirstSeen ?? DateTimeOffset.MinValue) > (cur.FirstSeen ?? DateTimeOffset.MinValue))
                         merged[key] = n;
@@ -255,8 +255,8 @@ public sealed class LiveState
     }
 
     /// <summary>
-    /// Sorgt fuer aktuelle Daten: ist der letzte Scan aelter als
-    /// <paramref name="maxAgeSeconds"/>, wird neu gelesen.
+    /// Makes sure the data is current: if the last scan is older than
+    /// <paramref name="maxAgeSeconds"/>, it is read again.
     /// </summary>
     public void EnsureFresh(DataKind kind, int maxAgeSeconds = 60)
     {
@@ -275,8 +275,8 @@ public sealed class LiveState
     }
 
     /// <summary>
-    /// Verwirft Positionen, die weit vom Median entfernt sind - sonst lehnt
-    /// WDGWars den ganzen Batch ("Geographic span too large") ab.
+    /// Drops positions that are far away from the median - otherwise WDGWars
+    /// rejects the whole batch ("Geographic span too large").
     /// </summary>
     public static List<AircraftRecord> FilterPlausible(List<AircraftRecord> items, double? homeLat, double? homeLon, double maxKm = 500)
     {
@@ -321,7 +321,7 @@ public sealed class LiveState
         return 2 * r * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
     }
 
-    // ------------------------------------------------------------- Persistenz
+    // ------------------------------------------------------------- Persistence
 
     private void TrySave(string path, object data)
     {

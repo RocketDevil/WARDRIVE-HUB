@@ -3,8 +3,8 @@ using WardriveHub.Models;
 namespace WardriveHub.Services;
 
 /// <summary>
-/// Die Liste der Upload-Ziele. Jedes Ziel hat sein eigenes Format, seine eigenen
-/// Credentials und seine eigenen Limits - die Oberlaeche wird daraus erzeugt.
+/// The list of upload targets. Every target has its own format, its own
+/// credentials and its own limits - the UI is generated from it.
 /// </summary>
 public static class TargetRegistry
 {

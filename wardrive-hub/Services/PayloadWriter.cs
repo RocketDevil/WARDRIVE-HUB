@@ -7,9 +7,9 @@ namespace WardriveHub.Services;
 using WardriveHub.Models;
 
 /// <summary>
-/// Schreibt Beobachtungen in die Ziel-Formate.
-/// Wigle 1.6 ist das kanonische Format - daraus erzeugt der Background-Converter
-/// die abweichenden Formate (Cell-CSV, JSON-Payloads).
+/// Writes observations into the target formats.
+/// Wigle 1.6 is the canonical format - the background converter derives
+/// the differing formats (cell CSV, JSON payloads) from it.
 /// </summary>
 public static class PayloadWriter
 {
@@ -24,8 +24,8 @@ public static class PayloadWriter
     // ------------------------------------------------------------- CSV
 
     /// <summary>
-    /// dump1090-fa / readsb JSON - die Form, die das WDGWars-Webformular per
-    /// Drag&amp;Drop annimmt (und der Wardrift-Dateipfad).
+    /// dump1090-style / readsb JSON - the shape the WDGWars web form
+    /// accepts via drag &amp;drop (and the Wardrift file path).
     /// </summary>
     public static string WriteDump1090Fa(IEnumerable<AircraftRecord> aircraft)
     {
@@ -305,7 +305,7 @@ public static class PayloadWriter
         });
     }
 
-    // ------------------------------------------------------------- Helfer
+    // ------------------------------------------------------------- Helpers
 
     public static string Esc(string? s)
     {
@@ -327,7 +327,7 @@ public static class PayloadWriter
     public static string Trunc(string s, int max) =>
         string.IsNullOrEmpty(s) ? s : (s.Length <= max ? s : s[..max]);
 
-    /// <summary>MAC in AA:BB:CC:DD:EE:FF (gross) normalisieren.</summary>
+    /// <summary>Normalize a MAC to AA:BB:CC:DD:EE:FF (upper case).</summary>
     public static string NormMac(string mac)
     {
         var m = (mac ?? "").Trim();
@@ -361,7 +361,7 @@ public static class PayloadWriter
         public int Bid { get; init; }
     }
 
-    /// <summary>Wigle-Zellenschluessel "MCCMNC_LAC_CellID" bzw. CDMA "System_Network_BaseStation".</summary>
+    /// <summary>Wigle cell key "MCCMNC_LAC_CellID" resp. CDMA "System_Network_BaseStation".</summary>
     public static CellKey? ParseCellKey(string mac)
     {
         var m = (mac ?? "").Trim();

@@ -2,11 +2,11 @@
 setlocal
 cd /d "%~dp0"
 
-echo   Release-Build ...
+echo   Release build ...
 dotnet build -c Release -o ".\publish"
 
 echo.
-echo   Fertig. Start mit: publish\wardrive-hub.exe --urls http://localhost:8787
+echo   Done. Start with: publish\wardrive-hub.exe --urls http://localhost:8787
 echo.
 
 endlocal

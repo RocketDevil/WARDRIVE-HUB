@@ -6,11 +6,11 @@ namespace WardriveHub.Services;
 using WardriveHub.Models;
 
 /// <summary>
-/// Liest Mesh-Knoten aus den gaengigen JSON-Formaten:
-///  - MeshCore Kontakte:  { "&lt;pubkey&gt;": { public_key, type, adv_name, last_advert, adv_lat, adv_lon } }
+/// Reads mesh nodes from the common JSON formats:
+///  - MeshCore contacts:  { "&lt;pubkey&gt;": { public_key, type, adv_name, last_advert, adv_lat, adv_lon } }
 ///  - Meshtastic NodeInfo: { "user": { "id": "!abcd1234" }, "position": { "latitudeI": .. }, "snr": .. }
 ///  - map.meshcore.io:    [ { "public_key": .., "type": 2, "adv_name": .., "adv_lat": .. } ]
-///  - Offline-Ping-Log:   { "pings": [ { "type": "DISC", "lat": .., "lon": .., "public_key": .. } ] }
+///  - Offline ping log:   { "pings": [ { "type": "DISC", "lat": .., "lon": .., "public_key": .. } ] }
 /// </summary>
 public static class MeshParser
 {
@@ -56,7 +56,7 @@ public static class MeshParser
             return list;
         }
 
-        // Offline-Ping-Log
+        // Offline ping log
         if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("pings", out var pings) &&
             pings.ValueKind == JsonValueKind.Array)
         {
@@ -80,7 +80,7 @@ public static class MeshParser
 
         if (root.ValueKind == JsonValueKind.Object)
         {
-            // MeshCore-Kontaktliste: Schluessel = Public Key
+            // MeshCore contact list: key = public key
             foreach (var p in root.EnumerateObject())
             {
                 if (p.Value.ValueKind != JsonValueKind.Object) continue;
@@ -120,7 +120,7 @@ public static class MeshParser
 
         double? lat = AdsbParser.GetDouble(el, "adv_lat", "lat", "latitude");
         double? lon = AdsbParser.GetDouble(el, "adv_lon", "lon", "longitude");
-        // int32 * 1e6 Fixpunkte
+        // int32 * 1e6 fixed point
         if (lat.HasValue && Math.Abs(lat.Value) > 180) lat /= 1e6;
         if (lon.HasValue && Math.Abs(lon.Value) > 180) lon /= 1e6;
         if (lat is < -90 or > 90) lat = null;
@@ -238,7 +238,7 @@ public static class MeshParser
         };
     }
 
-    /// <summary>Textausgabe einer MeshCore-Konsole (JSON-Zeilen oder "pubkey:name:snr").</summary>
+    /// <summary>Text output of a MeshCore console (JSON lines or "pubkey:name:snr").</summary>
     public static List<MeshNode> ParseText(string text, string protocol = "auto")
     {
         var list = new List<MeshNode>();
@@ -257,7 +257,7 @@ public static class MeshParser
                 catch { }
             }
 
-            // "910E4F:1751035824:-24"  (Repeater-Nachbarliste)
+            // "910E4F:1751035824:-24"  (repeater neighbour list)
             var m = System.Text.RegularExpressions.Regex.Match(line,
                 @"^([0-9A-Fa-f]{6,16})[:|](\d{9,12})[:|](-?\d+(?:\.\d+)?)");
             if (m.Success)

@@ -1,9 +1,9 @@
-# Lokaler Testserver fuer den Uploader.
-# Nimmt einen Upload an und legt ihn in data\mock\incoming\ ab - damit kannst
-# du den kompletten Upload-Ablauf testen, ohne Daten an echte Datenbanken zu senden.
+# Local test server for the uploader.
+# Accepts an upload and puts it into data\mock\incoming\ - that way you can
+# test the complete upload flow without sending data to real databases.
 #
 # Start:  powershell -ExecutionPolicy Bypass -File mock-server.ps1
-# Ziel:   http://127.0.0.1:8788/hub-upload
+# Target: http://127.0.0.1:8788/hub-upload
 
 $ErrorActionPreference = 'Stop'
 $port = 8788
@@ -16,9 +16,9 @@ $listener.Prefixes.Add("http://127.0.0.1:$port/")
 $listener.Start()
 
 Write-Host ''
-Write-Host '  MOCK-SERVER laeuft auf http://127.0.0.1:'"$port"
-Write-Host '  Eingang landet in:' $incoming
-Write-Host '  Beenden mit Strg+C'
+Write-Host '  MOCK SERVER runs on http://127.0.0.1:'"$port"
+Write-Host '  Incoming files land in:' $incoming
+Write-Host '  Quit with Ctrl+C'
 Write-Host ''
 
 while ($listener.IsListening) {

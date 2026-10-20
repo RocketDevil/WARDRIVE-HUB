@@ -1,9 +1,9 @@
 namespace WardriveHub.Models;
 
-/// <summary>Ein Flugzeug aus dem Decoder (dump1090/readsb oder Mayhem-Log).</summary>
+/// <summary>An aircraft from the decoder (dump1090/readsb or Mayhem log).</summary>
 public sealed class AircraftRecord
 {
-    /// <summary>ICAO-Hex klein (wie dump1090) - fuer die Envelope wird er grossgeschrieben.</summary>
+    /// <summary>ICAO hex lower case (like dump1090) - upper case for the envelope.</summary>
     public string Icao { get; set; } = "";
     public string Callsign { get; set; } = "";
     public double? Lat { get; set; }
@@ -20,7 +20,7 @@ public sealed class AircraftRecord
     public bool HasPosition => Lat.HasValue && Lon.HasValue;
 }
 
-/// <summary>Ein Mesh-Knoten (MeshCore oder Meshtastic).</summary>
+/// <summary>A mesh node (MeshCore or Meshtastic).</summary>
 public sealed class MeshNode
 {
     public string NodeId { get; set; } = "";
@@ -37,7 +37,7 @@ public sealed class MeshNode
     public bool HasPosition => Lat.HasValue && Lon.HasValue;
 }
 
-/// <summary>Ergebnis eines Quellen-Scans.</summary>
+/// <summary>Result of a source scan.</summary>
 public sealed class ScanResult
 {
     public int Count { get; set; }
@@ -49,7 +49,7 @@ public sealed class ScanResult
     public List<MeshNode> Nodes { get; set; } = new();
 }
 
-/// <summary>Ein gefundener COM-Port.</summary>
+/// <summary>A found COM port.</summary>
 public sealed class SerialPortInfo
 {
     public string Port { get; set; } = "";

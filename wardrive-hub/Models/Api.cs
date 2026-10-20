@@ -1,6 +1,6 @@
 namespace WardriveHub.Models;
 
-/// <summary>Body fuer PUT /api/settings.</summary>
+/// <summary>Body for PUT /api/settings.</summary>
 public sealed class SettingsPayload
 {
     public string[]? CsvFolders { get; set; }
@@ -12,10 +12,10 @@ public sealed class SettingsPayload
     public AdsbSettings? Adsb { get; set; }
     public MeshSettings? Mesh { get; set; }
     public List<UploadFavorite>? Favorites { get; set; }
-    /// <summary>URL der Versionsdatei fuer die Update-Pruefung (leer = aus).</summary>
+    /// <summary>URL of the version file for the update check (empty = off).</summary>
     public string? UpdateUrl { get; set; }
     public Dictionary<string, TargetPayload>? Targets { get; set; }
-    /// <summary>Pfade "ziel.feld" zum Loeschen der gespeicherten Secrets.</summary>
+    /// <summary>Paths "target.field" for deleting stored secrets.</summary>
     public List<string>? Clear { get; set; }
 }
 
@@ -51,6 +51,6 @@ public sealed class ResetBudgetRequest
 
 public sealed class CheckCellsRequest
 {
-    /// <summary>Liste von [mcc, mnc, cid].</summary>
+    /// <summary>List of [mcc, mnc, cid].</summary>
     public List<int[]>? Cells { get; set; }
 }

@@ -3,25 +3,25 @@ using System.Text.Json;
 namespace WardriveHub.Services;
 
 /// <summary>
-/// Alle Pfade des Projekts.
+/// All paths of the project.
 ///
-/// Wichtig fuer Updates: die Laufzeitdaten (config.json, Tracks, Budget, Credits)
-/// liegen NICHT neben dem Programm, sondern in
-/// <c>%APPDATA%\WardriveHub\</c>. Ein Update ersetzt naemlich nur den
-/// Programmordner - die Daten bleiben unberuehrt.
+/// Important for updates: the runtime data (config.json, tracks, budget, credits)
+/// is NOT next to the program but in
+/// <c>%APPDATA%\WardriveHub\</c>. An update only replaces the
+/// program folder - the data stays untouched.
 ///
-/// Fuer USB-Sticks: legt man neben der Exe eine Datei <c>portable.dat</c> an,
-/// liegen die Daten wieder im Ordner <c>data\</c> daneben.
+/// For USB sticks: put a file <c>portable.dat</c> next to the exe and
+/// the data lives in the <c>data\</c> folder next to it again.
 /// </summary>
 public static class AppPaths
 {
     private static readonly Lazy<string> _root = new(ResolveRoot);
     private static readonly Lazy<string> _data = new(ResolveData);
 
-    /// <summary>Der Programmordner (enthält Exe, wwwroot, Lib).</summary>
+    /// <summary>The program folder (contains exe, wwwroot, lib).</summary>
     public static string Root => _root.Value;
 
-    /// <summary>Der Datenordner (bleibt bei Updates erhalten).</summary>
+    /// <summary>The data folder (survives updates).</summary>
     public static string Data => _data.Value;
 
     public static bool Portable => File.Exists(Path.Combine(Root, "portable.dat"));
@@ -49,16 +49,16 @@ public static class AppPaths
 
         var baseDir = AppContext.BaseDirectory;
 
-        // Veroeffentlichte App: Exe und wwwroot liegen zusammen - das ist der
-        // Programmordner. (Vor dieser Pruefung waere die Suche nach der
-        // csproj im Elternordner gelandet - z.B. release\WardriveHub.)
+        // Published app: exe and wwwroot lie together - that is the
+        // program folder. (Before this check the search for the
+        // csproj would have ended up in the parent - e.g. release\WardriveHub.)
         if (Directory.Exists(Path.Combine(baseDir, "wwwroot")) &&
             (File.Exists(Path.Combine(baseDir, "wardrive-hub.exe")) ||
              File.Exists(Path.Combine(baseDir, "wardrive-hub.dll"))))
             return baseDir;
 
-        // Entwicklung: vom Build-Output (bin\Release\net8.0) hochlaufen bis zur
-        // Projektwurzel - dort liegen csproj und wwwroot.
+        // Development: walk up from the build output (bin\Release\net8.0) to the
+        // project root - there are csproj and wwwroot.
         var dir = new DirectoryInfo(baseDir);
         while (dir is not null)
         {
@@ -68,7 +68,7 @@ public static class AppPaths
             dir = dir.Parent;
         }
 
-        // Veroeffentlichte App ohne passende Exe-Datei: neben der Exe bleiben.
+        // Published app without a matching exe file: stay next to the exe.
         if (Directory.Exists(Path.Combine(baseDir, "wwwroot")))
             return baseDir;
 
@@ -77,7 +77,7 @@ public static class AppPaths
 
     private static string ResolveData()
     {
-        // Ausdruecklicher Datenpfad (z.B. auf einem anderen Laufwerk).
+        // Explicit data path (e.g. on another drive).
         var forced = Environment.GetEnvironmentVariable("WARDROVE_HUB_DATA");
         if (!string.IsNullOrWhiteSpace(forced))
         {
@@ -87,7 +87,7 @@ public static class AppPaths
 
         var local = Path.Combine(Root, "data");
 
-        // Portable Modus (Datei neben der Exe)
+        // Portable mode (file next to the exe)
         if (File.Exists(Path.Combine(Root, "portable.dat")))
             return local;
 
@@ -96,7 +96,7 @@ public static class AppPaths
             appdata = Path.Combine(Root, "data");
         var target = Path.Combine(appdata, "WardriveHub");
 
-        // Umzug: ein lokaler data-Ordner wandert beim ersten Start nach %APPDATA%.
+        // Move: a local data folder migrates to %APPDATA% on first start.
         try
         {
             if (!Directory.Exists(target) && Directory.Exists(local) &&
@@ -123,11 +123,11 @@ public static class AppPaths
             CopyDir(dir, Path.Combine(to, Path.GetFileName(dir)));
     }
 
-    /// <summary>Version der Anwendung (aus der Assembly).</summary>
+    /// <summary>Version of the application (from the assembly).</summary>
     public static string Version =>
         typeof(AppPaths).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
-    /// <summary>Kurzer Info-Block fuer die Oberflaeche.</summary>
+    /// <summary>Short info block for the UI.</summary>
     public static object Info() => new
     {
         version = Version,

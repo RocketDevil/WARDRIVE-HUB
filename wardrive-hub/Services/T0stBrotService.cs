@@ -6,12 +6,12 @@ namespace WardriveHub.Services;
 using WardriveHub.Models;
 
 /// <summary>
-/// Liest die oeffentlichen APIs von t0stbrot.net:
-///   GET /api/public/cells/info/lte?mcc=&amp;mnc=&amp;cid=            -&gt; Turm + Provider
-///   GET /api/public/cells/measurements/query.geojsonl?mcc=&amp;mnc=    -&gt; NDGeoJSON der Zellmessungen
+/// Reads the public APIs of t0stbrot.net:
+///   GET /api/public/cells/info/lte?mcc=&amp;mnc=&amp;cid=            -&gt; tower + provider
+///   GET /api/public/cells/measurements/query.geojsonl?mcc=&amp;mnc=    -&gt; NDGeoJSON of the cell measurements
 ///
-/// Beitragen ist dort nur ueber das Webformular moeglich, deshalb ist das
-/// hier eine reine Lese-Anbindung (Zell-Info und Kartenlayer).
+/// Contributing there is only possible via the web form, so this
+/// is a pure read integration (cell info and map layer).
 /// </summary>
 public sealed class T0stBrotService
 {
@@ -42,7 +42,7 @@ public sealed class T0stBrotService
         public string Color { get; set; } = "#ffb300";
     }
 
-    /// <summary>Turm-/Provider-Info fuer eine LTE-Zelle.</summary>
+    /// <summary>Tower/provider info for an LTE cell.</summary>
     public async Task<object?> GetCellInfoAsync(int mcc, int mnc, long cid, CancellationToken ct = default)
     {
         var url = $"{Base}/api/public/cells/info/lte?mcc={mcc}&mnc={mnc}&cid={cid}";
@@ -60,7 +60,7 @@ public sealed class T0stBrotService
         }
     }
 
-    /// <summary>Alle Zellmessungen (NDGeoJSON) - optional auf ein PLMN gefiltert.</summary>
+    /// <summary>All cell measurements (NDGeoJSON) - optionally filtered by PLMN.</summary>
     public async Task<List<Measurement>> GetMeasurementsAsync(int? mcc, int? mnc, int limit, CancellationToken ct = default)
     {
         var list = new List<Measurement>();
@@ -119,9 +119,9 @@ public sealed class T0stBrotService
     }
 
     /// <summary>
-    /// Prueft mehrere Zellen gegen die Datenbank - "bekannt" heisst: die Zelle
-    /// ist dort schon einem Turm zugeordnet. Bewusst gedrosselt, damit die
-    /// fremde API nicht belastet wird.
+    /// Checks several cells against the database - "known" means: the cell
+    /// is already assigned to a tower there. Deliberately throttled so that
+    /// the foreign API is not hammered.
     /// </summary>
     public async Task<List<CellStatus>> CheckCellsAsync(IEnumerable<(int Mcc, int Mnc, long Cid)> cells,
         CancellationToken ct = default)
@@ -178,7 +178,7 @@ public sealed class T0stBrotService
         public string Lon { get; set; } = "";
     }
 
-    /// <summary>LAC aus dem Wigle-Zellenschluessel ("MCCMNC_LAC_CellID").</summary>
+    /// <summary>LAC from the Wigle cell key ("MCCMNC_LAC_CellID").</summary>
     public static long? LacFrom(string key)
     {
         if (string.IsNullOrWhiteSpace(key)) return null;
@@ -188,8 +188,8 @@ public sealed class T0stBrotService
     }
 
     /// <summary>
-    /// Zerlegt einen Wigle-Zellenschluessel ("MCCMNC_LAC_CellID") in die
-    /// Bestandteile, die t0stbrot.net braucht.
+    /// Splits a Wigle cell key ("MCCMNC_LAC_CellID") into the
+    /// parts that t0stbrot.net needs.
     /// </summary>
     public static (int Mcc, int Mnc, long Cid)? ParseCellKey(string key)
     {
