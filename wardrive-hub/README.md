@@ -396,8 +396,15 @@ durch `.gitignore` ausgeschlossen.
 ### Release bauen
 
 ```
-build-release.cmd 1.0.1
+build-release.cmd 1.0.1 ^
+  https://github.com/<user>/<repo>/releases/download ^
+  https://<user>.github.io/<repo>/version.json
 ```
+
+Argument 2 ist die Basis, unter der die Releases liegen (dorthin kommt das
+ZIP), Argument 3 die URL der `version.json` auf der Page (die landet im
+Hub unter *Einstellungen -> Version & Updates -> Update-URL*). Ohne die
+beiden Argumente werden Platzhalter verwendet.
 
 Erzeugt in `release\`:
 

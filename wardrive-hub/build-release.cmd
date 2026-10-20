@@ -9,7 +9,10 @@ REM  - self-contained Publish (kein .NET noetig)
 REM  - ZIP fuer die Verteilung
 REM  - version.json (Update-Check) + Flasher-Seiten
 REM
-REM  Aufruf:  build-release.cmd 1.2.0
+REM  Aufruf:  build-release.cmd 1.0.1 [Release-Basis] [version.json-URL]
+REM    z.B.   build-release.cmd 1.0.1 ^
+REM             https://github.com/USER/REPO/releases/download ^
+REM             https://USER.github.io/REPO/version.json
 REM ===================================================================
 
 set "VER=%~1"
@@ -20,8 +23,11 @@ if "%VER%"=="" (
   pause
   exit /b 1
 )
-set "REPO=https://github.com/USER/REPO/releases/download/v%VER%"
-set "ZIPURL=%REPO%/WardriveHub-%VER%.zip"
+set "RELEASE_BASE=%~2"
+if "%RELEASE_BASE%"=="" set "RELEASE_BASE=https://github.com/USER/REPO/releases/download"
+set "PAGES_URL=%~3"
+if "%PAGES_URL%"=="" set "PAGES_URL=https://USER.github.io/REPO/version.json"
+set "ZIPURL=%RELEASE_BASE%/v%VER%/WardriveHub-%VER%.zip"
 
 echo.
 echo   Release-Build Version %VER%
@@ -73,7 +79,7 @@ echo   Die ZIP enthaelt KEINE Laufzeitdaten - die liegen in
 echo   %%APPDATA%%\WardriveHub\ und bleiben beim Update erhalten.
 echo.
 echo   Update-URL in den Einstellungen eintragen:
-echo     %REPO%/version.json
+echo     %PAGES_URL%
 echo.
 pause
 endlocal
