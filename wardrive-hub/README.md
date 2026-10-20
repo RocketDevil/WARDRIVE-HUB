@@ -443,12 +443,19 @@ The check runs server side (`GET /api/update/check`), so the browser does not
 have to load the version file itself. Without an update URL nothing happens
 (the *Check for update* button reports an error).
 
-### GitHub Pages
+### GitHub Pages / Codeberg Pages
 
-`wardrive-flasher\` is a standalone static page (flasher + `version.json`). Set
-the repository to *Settings -> Pages -> Deploy from a branch*, `.nojekyll` is
-included. The flasher runs completely in the browser (Web Serial) - no
-installation, no Python.
+`wardrive-flasher\` is a standalone static page (flasher + `version.json`).
+
+* **Codeberg**: push the flasher content to a branch called `pages` and add a
+  Forgejo webhook (*Settings -> Webhooks -> Add webhook*, target URL
+  `https://<user>.codeberg.page/<repo>/`, branch filter `pages`). The site is
+  then at `https://<user>.codeberg.page/<repo>/`.
+* **GitHub**: repository on *Settings -> Pages -> Deploy from a branch*,
+  `.nojekyll` is included, or use the workflow in `.github/workflows`.
+
+The flasher runs completely in the browser (Web Serial) - no installation, no
+Python.
 
 The hub itself does **not** run on GitHub Pages: `api.wigle.net`,
 `wdgwars.pl`, `wardrift.net`, `api.beacondb.net` and `t0stbrot.net` send no

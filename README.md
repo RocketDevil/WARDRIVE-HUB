@@ -4,8 +4,8 @@
 
 **Wardrive &middot; ADS-B &middot; Mesh/LoRa &middot; Upload &middot; ESP32 Flashing**
 
-[![Release](https://img.shields.io/github/v/release/RocketDevil/WARDRIVE-HUB?label=Release&color=00e5ff)](https://github.com/RocketDevil/WARDRIVE-HUB/releases/latest)
-[![Pages](https://img.shields.io/badge/Flasher-GitHub%20Pages-00e5ff)](https://rocketdevil.github.io/WARDRIVE-HUB/)
+[![Codeberg](https://img.shields.io/badge/Codeberg-RocketDevil%2FWARDRIVE--HUB-00e5ff)](https://codeberg.org/RocketDevil/WARDRIVE-HUB)
+[![Flasher](https://img.shields.io/badge/Flasher-Codeberg%20Pages-00e5ff)](https://rocketdevil.codeberg.page/WARDRIVE-HUB/)
 [![License](https://img.shields.io/badge/License-MIT-ffb300)](LICENSE)
 
 A self-hosted dashboard for wardrivers: import your WiGLE CSVs, see them on the
@@ -13,6 +13,17 @@ map, and push them to 14 upload services - plus a browser-based ESP32 flasher
 and a built-in update mechanism.
 
 </div>
+
+---
+
+## Where to find it
+
+| | |
+|---|---|
+| **Codeberg** (current home) | <https://codeberg.org/RocketDevil/WARDRIVE-HUB> |
+| Flasher (live) | <https://rocketdevil.codeberg.page/WARDRIVE-HUB/> |
+| Release download | <https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases> |
+| GitHub (mirror) | <https://github.com/RocketDevil/WARDRIVE-HUB> |
 
 ---
 
@@ -31,7 +42,7 @@ and a built-in update mechanism.
 ## Quick start
 
 **1. Download** the latest release (self-contained, no .NET required):
-<https://github.com/RocketDevil/WARDRIVE-HUB/releases/latest>
+<https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases>
 
 **2. Run** it:
 
@@ -55,7 +66,7 @@ For access from your phone on the same network, use `run-lan.cmd` and open
 | Folder | What it is |
 |---|---|
 | [`wardrive-hub/`](wardrive-hub/) | The hub itself - ASP.NET Core 8, no external packages. Import, map, uploader, settings, flasher page, cell helper for t0stbrot.net. |
-| [`wardrive-flasher/`](wardrive-flasher/) | The standalone flasher that is published to GitHub Pages. Flashes MeshCore, Meshtastic and any ESP32 via Web Serial - no Python, no esptool, nothing installed. |
+| [`wardrive-flasher/`](wardrive-flasher/) | The standalone flasher that is published to the pages branch. Flashes MeshCore, Meshtastic and any ESP32 via Web Serial - no Python, no esptool, nothing installed. |
 | [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Publishes the flasher to GitHub Pages on every push. |
 
 Detailed documentation:
@@ -135,6 +146,10 @@ in your local data folder, not in a public thread.
 
 Pull requests are welcome too - [CONTRIBUTING.md](CONTRIBUTING.md) has the
 details and the checklist.
+
+**Two forges:** the project lives on Codeberg and is mirrored to GitHub. The
+issues and pull requests can go to either one, but Codeberg is the primary
+home while the GitHub account is not available.
 
 ## License
 
