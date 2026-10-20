@@ -151,6 +151,9 @@ details and the checklist.
 issues and pull requests can go to either one, but Codeberg is the primary
 home while the GitHub account is not available.
 
+`sync.cmd` pushes both branches (`main` and `pages`) to both forges and prints
+the status of the four live URLs - the mirrors never drift apart.
+
 ## License
 
 MIT - see [LICENSE](LICENSE). Bundled third-party code keeps its own license:
