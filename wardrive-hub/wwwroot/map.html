@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karte &middot; PURE UPLOADER HUB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="css/hub.css">
+<style>
+  body { overflow: hidden; }
+  .wrap { padding-bottom: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo"></div>
+    <div class="brand">
+      <h1>KARTE</h1>
+      <div class="sub">Alle gefahrenen Strecken</div>
+    </div>
+    <nav class="tabs">
+      <a href="index.html">Dashboard</a>
+      <a href="upload.html">Uploader</a>
+      <a href="map.html">Karte</a>
+      <a href="zellen.html">Zellen</a>
+      <a href="settings.html">Einstellungen</a>
+    </nav>
+    <div id="langbar"></div>
+  </header>
+
+  <div class="kindhead">
+    <span class="kh">Datenart</span>
+    <div id="kindbar"></div>
+  </div>
+
+  <div class="maplayout">
+    <div class="mapside">
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn ghost sm" id="btn-all">Alle</button>
+        <button class="btn ghost sm" id="btn-none">Keiner</button>
+        <button class="btn ghost sm" id="btn-fit">Einpassen</button>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <label class="chk"><input type="checkbox" id="chk-heat" checked> Heatmap</label>
+        <label class="chk"><input type="checkbox" id="chk-pts"> Netz-Punkte</label>
+        <button class="btn sm" id="btn-refresh">Neu laden</button>
+      </div>
+
+      <div class="row" style="margin-bottom:10px">
+        <label class="chk"><input type="checkbox" id="chk-cells"> Zellmessungen</label>
+        <input type="text" id="cell-mcc" placeholder="MCC" style="width:64px" value="262">
+        <input type="text" id="cell-mnc" placeholder="MNC" style="width:64px" value="1">
+        <button class="btn sm" id="btn-cells">Laden</button>
+      </div>
+      <div class="muted small" id="cell-note" style="margin-bottom:10px">
+        Zellmessungen von <a href="https://t0stbrot.net/" target="_blank" rel="noopener" class="tlink">t0stbrot.net</a>
+      </div>
+
+      <div class="tlist" id="tracks"></div>
+    </div>
+
+    <div class="mapmain">
+      <div id="map"></div>
+      <div class="mapbar">
+        <div class="glass title">PURE KARTE</div>
+        <div class="glass" id="stat">0 Punkte</div>
+        <div class="spacer" style="flex:1"></div>
+        <div class="glass"><span id="cur">-</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/hub.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const PALETTE = ['#00e5ff', '#ff2d95', '#ffb300', '#25f4a7', '#a855f7', '#f0abfc', '#ff6b75', '#38bdf8'];
+
+let map, heatLayer, tracks = [], shown = new Set(), layers = new Map(), settings = null;
+const KIND = currentKind();
+let liveLayer = null;
+
+function planeIcon(track) {
+  const t = (track == null ? 0 : track);
+  return L.divIcon({
+    className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+    html: `<div class="plane" style="transform:rotate(${t}deg)">
+      <svg width="26" height="26" viewBox="0 0 24 24"><path fill="#00e5ff" stroke="#04222a" stroke-width="0.5"
+        d="M12 2l1.5 7.5L22 13v2l-8.5-1.5L13 21l2 1.5V23l-3-1-3 1v-.5L11 21l-.5-7.5L2 15v-2l8.5-3.5L12 2z"/></svg></div>`
+  });
+}
+
+function nodeIcon(net) {
+  const cls = net === 'meshtastic' ? 'meshdot mt' : 'meshdot mc';
+  return L.divIcon({ className: '', iconSize: [13, 13], iconAnchor: [7, 7], html: `<div class="${cls}"></div>` });
+}
+
+// --------------------------------------------------- ADS-B / Mesh auf der Karte
+
+async function loadLive() {
+  if (!liveLayer) { liveLayer = L.layerGroup().addTo(map); }
+
+  if (KIND === 'adsb') {
+    const data = await api('/api/live/adsb');
+    const items = (data.aircraft || []).filter(a => a.lat != null && a.lon != null);
+    liveLayer.clearLayers();
+    for (const a of items) {
+      const m = L.marker([a.lat, a.lon], { icon: planeIcon(a.heading) });
+      m.bindPopup(`<div class="pp">
+        <h3>${esc(a.callsign || a.icao)}</h3><div class="sub">${esc(a.icao)}</div>
+        <div class="kv">
+          <span class="k">Hoehe</span><span class="v">${a.altFt} ft</span>
+          <span class="k">Speed</span><span class="v">${a.speedKt} kt</span>
+          <span class="k">Kurs</span><span class="v">${a.heading}&deg;</span>
+          <span class="k">Squawk</span><span class="v">${esc(a.squawk || '-')}</span>
+          <span class="k">Position</span><span class="v">${a.lat.toFixed(4)}, ${a.lon.toFixed(4)}</span>
+        </div></div>`);
+      m.addTo(liveLayer);
+    }
+    $('#stat').textContent = t('{0} Flugzeuge', fmtNum(items.length));
+    $('#tracks').innerHTML = items.slice(0, 200).map(a => `<div class="titem on">
+      <span class="ti"><b>${esc(a.callsign || a.icao)}</b>
+      <span>${esc(a.icao)} &middot; ${a.altFt} ft &middot; ${a.speedKt} kt</span></span></div>`).join('');
+    if (items.length) fitPoints(items.map(a => [a.lat, a.lon]));
+    return;
+  }
+
+  if (KIND === 'mesh') {
+    const data = await api('/api/live/mesh');
+    const items = (data.nodes || []).filter(n => n.lat != null && n.lon != null);
+    liveLayer.clearLayers();
+    for (const n of items) {
+      const m = L.marker([n.lat, n.lon], { icon: nodeIcon(n.network) });
+      m.bindPopup(`<div class="pp">
+        <h3>${esc(n.name || n.nodeId)}</h3><div class="sub">${esc(n.nodeId)}</div>
+        <div class="kv">
+          <span class="k">Typ</span><span class="v">${esc(n.nodeType)}</span>
+          <span class="k">Netz</span><span class="v">${esc(n.network)}</span>
+          <span class="k">SNR</span><span class="v">${n.rssi ?? '-'}</span>
+          <span class="k">Position</span><span class="v">${n.lat.toFixed(4)}, ${n.lon.toFixed(4)}</span>
+        </div></div>`);
+      m.addTo(liveLayer);
+    }
+    $('#stat').textContent = t('{0} Knoten', fmtNum(items.length));
+    $('#tracks').innerHTML = items.slice(0, 200).map(n => `<div class="titem on">
+      <span class="ti"><b>${esc(n.name || n.nodeId)}</b>
+      <span>${esc(n.nodeId)} &middot; ${esc(n.nodeType)} &middot; ${esc(n.network)}</span></span></div>`).join('');
+    if (items.length) fitPoints(items.map(n => [n.lat, n.lon]));
+    return;
+  }
+
+  $('#stat').textContent = t('{0} Punkte in {1} Tracks', 0, 0);
+}
+
+function fitPoints(pts) {
+  if (!pts.length) return;
+  const b = L.latLngBounds(pts);
+  map.fitBounds(b, { padding: [50, 50] });
+}
+
+// ------------------------------------------- Zellmessungen (t0stbrot.net)
+
+let cellLayer = null;
+
+// Turm/Provider-Abfrage bei t0stbrot.net (Klick im Popup)
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-cell]');
+  if (!btn) return;
+  const key = btn.dataset.cell;
+  const out = document.querySelector(`[data-cellout="${key}"]`);
+  if (out) out.textContent = 'frage ab ...';
+  try {
+    const [mcc, mnc, cid] = key.split(',');
+    const r = await api('/api/cells/info?mcc=' + mcc + '&mnc=' + mnc + '&cid=' + cid);
+    const c = r.cell || {};
+    const provider = (c.provider && c.provider.name) || '-';
+    const tower = c.tower || {};
+    const radio = c.radio || {};
+    if (out) {
+      out.innerHTML = `<div class="kv" style="margin-top:6px">
+        <span class="k">Provider</span><span class="v">${esc(provider)}</span>
+        <span class="k">Turm</span><span class="v">${esc(tower.label || '-')}</span>
+        <span class="k">Position</span><span class="v">${esc(tower.lat || '-')}, ${esc(tower.lon || '-')}</span>
+        <span class="k">PCI/ARFCN</span><span class="v">${radio.pci ?? '-'} / ${radio.arfcn ?? '-'}</span>
+      </div>`;
+    }
+  } catch (err) {
+    if (out) out.textContent = 'keine Info: ' + err.message;
+  }
+});
+
+async function loadCells() {
+  const note = $('#cell-note');
+  const mcc = parseInt($('#cell-mcc').value, 10);
+  const mnc = parseInt($('#cell-mnc').value, 10);
+  const q = [];
+  if (!isNaN(mcc)) q.push('mcc=' + mcc);
+  if (!isNaN(mnc)) q.push('mnc=' + mnc);
+
+  note.textContent = 'lade Zellmessungen ...';
+  $('#btn-cells').disabled = true;
+  try {
+    const data = await api('/api/cells/measurements?' + q.join('&'));
+    if (cellLayer) { map.removeLayer(cellLayer); cellLayer = null; }
+    cellLayer = L.layerGroup().addTo(map);
+
+    for (const m of (data.items || [])) {
+      const dot = L.circleMarker([m.lat, m.lon], {
+        radius: 4,
+        color: m.color || '#ffb300',
+        fillColor: m.color || '#ffb300',
+        fillOpacity: m.mapped ? 0.85 : 0.45,
+        opacity: 0.9,
+        weight: 1
+      });
+      dot.bindPopup(`<div class="pp">
+        <h3>${m.mcc}-${m.mnc} / ${m.standard === 8 ? 'LTE' : m.standard === 1 ? 'GSM' : m.standard === 7 ? 'UMTS' : m.standard === 15 ? 'NR' : m.standard}</h3>
+        <div class="sub">${m.mapped ? 'Turm zugeordnet' : 'kein Turm zugeordnet'}</div>
+        <div class="kv">
+          <span class="k">Cell-ID</span><span class="v">${m.cid}</span>
+          <span class="k">LAC</span><span class="v">${m.lac}</span>
+          <span class="k">PCI</span><span class="v">${m.pci}</span>
+          <span class="k">ARFCN</span><span class="v">${m.arfcn}</span>
+          <span class="k">dBm</span><span class="v">${m.dbm}</span>
+        </div></div>`);
+      dot.addTo(cellLayer);
+    }
+
+    note.innerHTML = `${t('{0} Zellmessungen von', fmtNum(data.count))} <a href="https://t0stbrot.net/" target="_blank" rel="noopener" class="tlink">t0stbrot.net</a>`;
+    if ((data.items || []).length && $('#chk-cells').checked) fitPoints(data.items.map(m => [m.lat, m.lon]));
+  } catch (e) {
+    note.textContent = 'Fehler: ' + e.message;
+  } finally {
+    $('#btn-cells').disabled = false;
+  }
+}
+
+$('#btn-cells').addEventListener('click', loadCells);
+$('#chk-cells').addEventListener('change', () => {
+  if (cellLayer) {
+    if ($('#chk-cells').checked) cellLayer.addTo(map);
+    else map.removeLayer(cellLayer);
+  }
+});
+
+function decodePts(buf) {
+  const dv = new DataView(buf);
+  if (dv.byteLength < 8) return null;
+  const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+  if (magic !== 'PTS1') return null;
+  const count = dv.getInt32(4, true);
+  const lat = new Float32Array(count), lon = new Float32Array(count),
+        ts = new Int32Array(count), net = new Int32Array(count);
+  let off = 8;
+  for (let i = 0; i < count; i++) {
+    lat[i] = dv.getFloat32(off, true); off += 4;
+    lon[i] = dv.getFloat32(off, true); off += 4;
+    ts[i] = dv.getInt32(off, true); off += 4;
+    net[i] = dv.getInt32(off, true); off += 4;
+  }
+  return { count, lat, lon, ts, net };
+}
+
+function initMap() {
+  map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 19 })
+       .setView([51.1657, 10.4515], 6);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+  // Basemap: Esri Dark Gray Canvas (Raster, ohne Key, ohne Wasserzeichen).
+  // OpenFreeMap-Vektor und OSM liegen als weitere Ebenen bereit.
+  const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  const ESRI_CREDIT = 'Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  const OFM_CREDIT = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ' + OSM_CREDIT;
+  let glMap = null;
+
+  function repaintSoon() {
+    if (!glMap) return;
+    glMap.once('idle', () => glMap.triggerRepaint());
+    for (const ms of [120, 800, 2500, 6000]) setTimeout(() => glMap && glMap.triggerRepaint(), ms);
+  }
+
+  const base = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 16, attribution: ESRI_CREDIT
+  });
+  const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 16, attribution: ESRI_CREDIT, pane: 'overlayPane', opacity: .95
+  });
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: OSM_CREDIT
+  });
+
+  const want = (settings && settings.map && settings.map.basemap) || 'esri-dark';
+
+  const baseLayers = { 'Dunkel (Esri)': base, 'OpenStreetMap': osm };
+  let webgl = false;
+  try {
+    const c = document.createElement('canvas');
+    webgl = !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch (e) { }
+
+  if (webgl && L.maplibreGL) {
+    try {
+      const glLayer = L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/dark', attribution: OFM_CREDIT });
+      glMap = glLayer.getMaplibreMap();
+      baseLayers['Vektor (OpenFreeMap)'] = glLayer;
+      glLayer.once('add', repaintSoon);
+    } catch (e) {
+      console.warn('Vektorkarte nicht verfuegbar: ' + e.message);
+    }
+  }
+
+  if (want === 'osm') {
+    osm.addTo(map);
+  } else if (want === 'ofm' && baseLayers['Vektor (OpenFreeMap)']) {
+    baseLayers['Vektor (OpenFreeMap)'].addTo(map);
+  } else {
+    base.addTo(map);
+    labels.addTo(map);
+  }
+
+  L.control.layers(baseLayers, { 'Beschriftung': labels }, { collapsed: true, position: 'topright' }).addTo(map);
+  map.on('zoomend moveend', repaintSoon);
+
+  // Die Heatmap ist optional - ein Fehler darf die Karte nicht killen.
+  try {
+    if (L.heatLayer) {
+      heatLayer = L.heatLayer([], {
+        radius: 11, blur: 14, maxZoom: 13, minOpacity: .35,
+        gradient: { .2: '#00e5ff', .5: '#a855f7', .8: '#ff2d95', 1: '#ffb300' }
+      });
+      map.whenReady(() => {
+        try {
+          map.invalidateSize();
+          heatLayer.addTo(map);
+        }
+        catch (e) { console.warn('Heatmap nicht verfuegbar: ' + e.message); heatLayer = null; }
+      });
+    }
+  } catch (e) {
+    console.warn('Heatmap nicht verfuegbar: ' + e.message);
+    heatLayer = null;
+  }
+}
+
+async function loadTracks() {
+  tracks = await api('/api/tracks');
+  $('#tracks').innerHTML = tracks.length ? tracks.map(t => `<label class="titem" data-id="${t.id}">
+      <input type="checkbox" checked>
+      <span class="ti"><b>${esc(t.name)}</b>
+        <span>${fmtNum(t.pointCount)} Punkte &middot; ${esc(t.format)} &middot; ${fmtDate(t.firstSeen || t.importedAt)}</span></span>
+    </label>`).join('') : '<div class="muted small">Noch keine Tracks importiert.</div>';
+
+  $('#tracks').querySelectorAll('.titem').forEach(el => {
+    const id = el.dataset.id;
+    shown.add(id);
+    el.addEventListener('change', e => {
+      if (e.target.checked) { shown.add(id); drawTrack(id); }
+      else { shown.delete(id); removeTrack(id); }
+      updateStat();
+    });
+  });
+
+  for (const t of tracks) await drawTrack(t.id);
+  updateStat();
+  if (tracks.length) fitBounds();
+}
+
+async function drawTrack(id) {
+  const t = tracks.find(x => x.id === id);
+  if (!t) return;
+  removeTrack(id);
+
+  const buf = await api(`/api/tracks/${id}/points`);
+  const p = decodePts(buf);
+  if (!p || !p.count) return;
+
+  const color = PALETTE[tracks.indexOf(t) % PALETTE.length];
+  const latlngs = new Array(p.count);
+  for (let i = 0; i < p.count; i++) latlngs[i] = [p.lat[i], p.lon[i]];
+
+  const line = L.polyline(latlngs, { color, weight: 2, opacity: .85, smoothFactor: 1.2 }).addTo(map);
+  const glow = L.polyline(latlngs, { color, weight: 8, opacity: .12, smoothFactor: 1.2 }).addTo(map);
+
+  const group = L.layerGroup([glow, line]);
+  layers.set(id, { group, line, glow, pts: p, color, nets: null });
+
+  if ($('#chk-pts').checked) await addNetMarkers(id);
+}
+
+async function addNetMarkers(id) {
+  const entry = layers.get(id);
+  if (!entry) return;
+  const t = tracks.find(x => x.id === id);
+  const nets = await api(`/api/tracks/${id}/nets`);
+  entry.nets = nets;
+  entry.markers = L.layerGroup().addTo(map);
+
+  const p = entry.pts;
+  const step = Math.max(1, Math.floor(p.count / 3000));
+  for (let i = 0; i < p.count; i += step) {
+    const n = nets[p.net[i]] || { ssid: '(unbekannt)', mac: '', rssi: 0, type: 'WIFI' };
+    const m = L.circleMarker([p.lat[i], p.lon[i]], {
+      radius: 3, color: entry.color, fillColor: entry.color, fillOpacity: .75, weight: 1
+    });
+    // Zellschluessel (MCCMNC_LAC_CellID) -> Turm/Provider nachschlagen
+    const cell = String(n.mac || '').match(/^(\d{5,6})_(\d+)_(\d+)$/);
+    const cellBox = cell
+      ? `<div class="sep"></div>
+         <button class="btn ghost sm" data-cell="${cell[1]},${cell[2]},${cell[3]}">Turm &amp; Provider (t0stbrot)</button>
+         <div class="small muted" data-cellout="${cell[1]},${cell[2]},${cell[3]}"></div>`
+      : '';
+    m.bindPopup(`<div class="pp">
+        <h3>${esc(n.ssid || '(versteckt)')}</h3>
+        <div class="sub">${esc(n.mac)}</div>
+        <div class="kv">
+          <span class="k">Typ</span><span class="v">${esc(n.type)}</span>
+          <span class="k">Signal</span><span class="v">${n.rssi} dBm</span>
+          <span class="k">Position</span><span class="v">${p.lat[i].toFixed(5)}, ${p.lon[i].toFixed(5)}</span>
+          <span class="k">Zeit</span><span class="v">${p.ts[i] > 0 ? new Date(p.ts[i] * 1000).toLocaleString('de-DE') : '-'}</span>
+        </div>${cellBox}
+      </div>`);
+    m.addTo(entry.markers);
+  }
+}
+
+function removeTrack(id) {
+  const e = layers.get(id);
+  if (!e) return;
+  map.removeLayer(e.group);
+  if (e.markers) map.removeLayer(e.markers);
+  layers.delete(id);
+}
+
+async function updateHeat() {
+  if (!heatLayer) return;
+  if (!$('#chk-heat').checked) { heatLayer.setLatLngs([]); updateStat(); return; }
+  try {
+    const buf = await api('/api/map/points');
+    const p = decodePts(buf);
+    if (!p) return;
+    const pts = new Array(p.count);
+    for (let i = 0; i < p.count; i++) pts[i] = [p.lat[i], p.lon[i], .6];
+    map.invalidateSize();
+    heatLayer.setLatLngs(pts);
+  } catch (e) {
+    console.warn('Heatmap: ' + e.message);
+  }
+  updateStat();
+  applyI18n(document);
+}
+
+function updateStat() {
+  let n = 0;
+  layers.forEach(v => n += v.pts.count);
+  $('#stat').textContent = fmtNum(n) + ' Punkte in ' + layers.size + ' Tracks';
+}
+
+function fitBounds() {
+  const all = [];
+  layers.forEach(v => v.group.getBounds && all.push(v.group.getBounds()));
+  if (!all.length) return;
+  let b = all[0];
+  for (const x of all) b = b.extend(x);
+  map.fitBounds(b, { padding: [50, 50] });
+}
+
+$('#btn-all').addEventListener('click', async () => {
+  for (const t of tracks) { shown.add(t.id); await drawTrack(t.id); }
+  $('#tracks').querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = true);
+  updateStat(); fitBounds();
+});
+$('#btn-none').addEventListener('click', () => {
+  shown.clear();
+  layers.forEach((v, id) => map.removeLayer(v.group));
+  layers.clear();
+  $('#tracks').querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = false);
+  updateStat();
+  applyI18n(document);
+});
+$('#btn-fit').addEventListener('click', fitBounds);
+$('#chk-heat').addEventListener('change', updateHeat);
+$('#chk-pts').addEventListener('change', async () => {
+  for (const id of layers.keys()) {
+    if ($('#chk-pts').checked) await addNetMarkers(id);
+    else {
+      const e = layers.get(id);
+      if (e && e.markers) { map.removeLayer(e.markers); e.markers = null; }
+    }
+  }
+});
+
+$('#btn-refresh').addEventListener('click', async () => {
+  if (KIND === 'wardrive') { await loadTracks(); await updateHeat(); }
+  else await loadLive();
+});
+
+renderKindBar('kindbar');
+setupLangSwitch('langbar');
+if (KIND !== 'wardrive') {
+  $('#chk-heat').closest('label').style.display = 'none';
+  $('#chk-pts').closest('label').style.display = 'none';
+  $('#btn-all').style.display = 'none';
+  $('#btn-none').style.display = 'none';
+}
+
+(async () => {
+  try {
+    settings = await api('/api/settings');
+    initMap();
+      if (KIND === 'wardrive') {
+        await loadTracks();
+        await updateHeat();
+        applyI18n(document);
+        // Deep-Link: ?cells=1 laedt die Zellmessungen direkt mit
+        if (new URLSearchParams(location.search).get('cells') === '1') {
+          $('#chk-cells').checked = true;
+          await loadCells();
+        }
+      } else {
+      await loadLive();
+      setInterval(loadLive, 20000);
+    }
+  } catch (e) {
+    console.error('Karte: ' + e.message);
+    toast('Karte: ' + e.message, 'bad');
+  }
+})();
+</script>
+</body>
+</html>

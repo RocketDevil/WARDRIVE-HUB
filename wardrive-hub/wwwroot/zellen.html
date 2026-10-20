@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zellen &middot; PURE UPLOADER HUB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/hub.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo"></div>
+    <div class="brand">
+      <h1>ZELLEN</h1>
+      <div class="sub">Zellhelfer &middot; Beitrag fuer t0stbrot.net</div>
+    </div>
+    <nav class="tabs">
+      <a href="index.html">Dashboard</a>
+      <a href="upload.html">Uploader</a>
+      <a href="map.html">Karte</a>
+      <a href="zellen.html">Zellen</a>
+      <a href="settings.html">Einstellungen</a>
+      <a href="flasher.html">Flasher</a>
+    </nav>
+    <div id="langbar"></div>
+  </header>
+
+  <div class="grid">
+    <div class="card col-5">
+      <h2>So geht's</h2>
+      <ol class="steps">
+        <li>
+          <b>CSVs erzeugen</b>
+          <span>Der ESP32 legt beim Scan eine Wigle-CSV ab (Typ GSM/WCDMA/LTE/NR, MAC = <code>MCCMNC_LAC_CellID</code>).</span>
+        </li>
+        <li>
+          <b>CSVs importieren</b>
+          <span>Im <a class="actlink" href="index.html">Dashboard</a> &quot;CSV-Ordner scannen&quot;. Ab dann sind die Daten im Hub - die Original-Datei kann weg.</span>
+        </li>
+        <li>
+          <b>Zellen auswerten</b>
+          <span>&quot;Scans auswerten&quot; holt alle Zellen aus den importierten Tracks.</span>
+        </li>
+        <li>
+          <b>Pruefen</b>
+          <span>&quot;Alle pruefen&quot; fragt t0stbrot.net, welche Zellen dort schon einem Turm zugeordnet sind. Nur die restlichen sind einen Beitrag wert.</span>
+        </li>
+        <li>
+          <b>Name eintragen</b>
+          <span>Dein Name erscheint als Beitragender. Wird lokal gemerkt.</span>
+        </li>
+        <li>
+          <b>Turm eintragen</b>
+          <span>Bei <a class="tlink" href="https://t0stbrot.net/cells" target="_blank" rel="noopener">t0stbrot.net</a> die Karte rechtsklicken &rarr; <b>Create Tower</b> &rarr; Position bestaetigen, dann PLMN-Liste und Name aus dem Block unten einfuegen.</span>
+        </li>
+      </ol>
+      <div class="sep"></div>
+      <p class="muted small">
+        Die Seite bei t0stbrot.net wird <b>nicht</b> automatisiert - der Hub liefert nur die
+        fertigen Werte zum Abtippen. Zusaetzlich laesst sich der Kartenlayer
+        <b>Zellmessungen</b> laden, um zu sehen, wo ueberhaupt schon gemessen wurde.
+      </p>
+    </div>
+
+    <div class="card col-7">
+      <h2>Zellen aus deinen Scans <span class="hint" id="cell-count">lade ...</span></h2>
+      <div class="row" style="margin:12px 0">
+        <button class="btn" id="btn-load">Scans auswerten</button>
+        <button class="btn ghost" id="btn-check">Alle pruefen</button>
+        <label class="lbl" style="margin:0">Dein Name</label>
+        <input type="text" id="fav-contrib" placeholder="Beitragende(r)" style="width:180px">
+        <button class="btn ghost" id="btn-plmn">PLMN-Liste kopieren</button>
+        <a class="btn ghost" href="https://t0stbrot.net/cells" target="_blank" rel="noopener">Karte oeffnen</a>
+      </div>
+      <div style="max-height:420px; overflow:auto">
+        <table id="cells">
+          <thead><tr>
+            <th>PLMN</th><th>Cell-ID</th><th>LAC</th><th>Standard</th>
+            <th class="num">dBm</th><th>Position</th><th>Status</th><th>Beitrag</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="sep"></div>
+      <h2>Formular-Schnellfuellung</h2>
+      <p class="muted small">
+        Alles zum Abtippen: Anbieter (PLMN) fuer das Formularfeld, dein Name und
+        je Zelle die technischen Werte.
+      </p>
+      <textarea id="block" rows="12" spellcheck="false" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/i18n.js"></script>
+<script src="js/hub.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let cells = [], plmns = {}, status = {};
+
+setupLangSwitch('langbar');
+
+const STD = { 1: 'GSM', 7: 'UMTS', 8: 'LTE', 15: 'NR' };
+
+$('#fav-contrib').value = localStorage.getItem('hub.contributor') || '';
+$('#fav-contrib').addEventListener('input', () => {
+  localStorage.setItem('hub.contributor', $('#fav-contrib').value);
+  buildBlock();
+});
+
+async function loadCells() {
+  const btn = $('#btn-load');
+  btn.disabled = true; btn.textContent = t('werte aus ...');
+  try {
+    const r = await api('/api/cells/from-tracks');
+    cells = r.items || [];
+    plmns = r.plmns || {};
+    status = {};
+    render();
+    $('#cell-count').textContent = t('{0} Zellen in {1} PLMN', fmtNum(cells.length), Object.keys(plmns).length);
+    if (!cells.length) toast(t('Keine Zellbeobachtungen in den importierten Tracks'), 'bad');
+  } catch (e) {
+    toast(t('Fehler: ') + e.message, 'bad');
+  } finally {
+    btn.disabled = false; btn.textContent = t('Scans auswerten');
+  }
+}
+
+function render() {
+  const tb = document.querySelector('#cells tbody');
+  tb.innerHTML = cells.length ? cells.map((c, i) => {
+    const st = status[`${c.mcc},${c.mnc},${c.cid}`];
+    const badge = st === undefined ? '<span class="muted small">-</span>'
+      : st.known ? `<span class="tag ok">${esc(st.provider)} ${esc(st.tower)}</span>`
+      : '<span class="tag warn">neu</span>';
+    return `<tr>
+      <td><b>${c.mcc},${c.mnc}</b></td>
+      <td>${c.cid}</td>
+      <td>${c.lac ?? '-'}</td>
+      <td>${esc(STD[c.standard] || c.type || '?')} <span class="muted small">${c.standard}</span></td>
+      <td class="num">${c.ssi ?? '-'}</td>
+      <td class="small muted">${Number(c.lat).toFixed(5)}, ${Number(c.lon).toFixed(5)}</td>
+      <td>${badge}</td>
+      <td><button class="btn ghost sm" data-copy="${i}">${t('kopieren')}</button></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="8" class="muted">Noch keine Zellen - erst Tracks importieren, dann "Scans auswerten".</td></tr>';
+
+  tb.querySelectorAll('[data-copy]').forEach(b => {
+      b.addEventListener('click', () => {
+      const c = cells[parseInt(b.dataset.copy, 10)];
+      copy(cellBlock(c));
+    });
+  });
+  buildBlock();
+  applyI18n(document);
+}
+
+function cellBlock(c) {
+  const name = $('#fav-contrib').value.trim();
+  return [
+    t('PLMN: ') + `${c.mcc},${c.mnc}`,
+    t('Cell-ID: ') + c.cid,
+    t('LAC: ') + (c.lac ?? '-'),
+    t('Standard: ') + `${STD[c.standard] || c.type} (${c.standard})`,
+    t('Position: ') + `${Number(c.lat).toFixed(5)}, ${Number(c.lon).toFixed(5)}`,
+    t('Beitragende(r): ') + (name || '-'),
+    ''
+  ].join('\n');
+}
+
+function buildBlock() {
+  const name = $('#fav-contrib').value.trim();
+  const list = Object.entries(plmns);
+  const unknown = cells.filter(c => status[`${c.mcc},${c.mnc},${c.cid}`] && !status[`${c.mcc},${c.mnc},${c.cid}`].known);
+
+  const lines = [
+    t('# t0stbrot.net - Create Tower'),
+    '',
+    t('# Anbieter (PLMN, getrennt durch ";"): ') + list.map(x => x[0]).join(';'),
+    t('# Beitragende(r): ') + (name || '-'),
+    '',
+    t('# Zellen, die dort noch fehlen:')
+  ];
+  for (const c of unknown.length ? unknown : cells) {
+    lines.push('', ...cellBlock(c).trim().split('\n'));
+  }
+  $('#block').value = lines.join('\n');
+}
+
+async function checkAll() {
+  const btn = $('#btn-check');
+  btn.disabled = true; btn.textContent = t('pruefe ...');
+  try {
+    const wanted = cells.slice(0, 60).map(c => [c.mcc, c.mnc, c.cid]);
+    const res = await api('/api/cells/check', { method: 'POST', body: JSON.stringify({ cells: wanted }) });
+    for (const s of res) status[`${s.mcc},${s.mnc},${s.cid}`] = s;
+    render();
+    const known = res.filter(s => s.known).length;
+    toast(t('{0} von {1} Zellen sind dort schon erfasst', known, res.length), known ? 'ok' : 'bad');
+  } catch (e) {
+    toast(t('Pruefen fehlgeschlagen: ') + e.message, 'bad');
+  } finally {
+    btn.disabled = false; btn.textContent = t('Alle pruefen');
+  }
+}
+
+function copy(text) {
+  navigator.clipboard.writeText(text).then(
+    () => toast('Kopiert', 'ok'),
+    () => toast('Kopieren nicht moeglich - bitte manuell markieren', 'bad'));
+}
+
+$('#btn-load').addEventListener('click', loadCells);
+$('#btn-check').addEventListener('click', checkAll);
+$('#btn-plmn').addEventListener('click', () => {
+  copy(Object.entries(plmns).map(x => x[0]).join(';'));
+});
+
+loadCells();
+applyI18n(document);
+document.title = t('Zellen · PURE UPLOADER HUB');
+</script>
+</body>
+</html>

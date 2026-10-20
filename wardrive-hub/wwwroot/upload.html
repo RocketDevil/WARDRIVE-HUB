@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uploader &middot; PURE UPLOADER HUB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/hub.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo"></div>
+    <div class="brand">
+      <h1>UPLOADER</h1>
+      <div class="sub">Ziele waehlen &middot; Daten senden</div>
+    </div>
+    <nav class="tabs">
+      <a href="index.html">Dashboard</a>
+      <a href="upload.html">Uploader</a>
+      <a href="map.html">Karte</a>
+      <a href="zellen.html">Zellen</a>
+      <a href="settings.html">Einstellungen</a>
+      <a href="flasher.html">Flasher</a>
+    </nav>
+    <div id="langbar"></div>
+  </header>
+
+  <div class="kindhead">
+    <span class="kh">Datenart</span>
+    <div id="kindbar"></div>
+    <div class="mfup" id="mfup">
+      <input type="file" id="mfup-files" multiple style="display:none">
+      <span class="mfup-btn">&#8679; Multi-File-Upload</span>
+      <span class="mfup-hint">Dateien hierher ziehen</span>
+    </div>
+  </div>
+
+  <div class="card col-12" id="fav-card">
+    <h2>Favoriten-Upload <span class="hint"><button class="btn sm" id="btn-fav-new">Neue Zeile</button></span></h2>
+    <p class="muted small">
+      Eine Zeile = eine Kombination aus Dateien und Zielen. Beim Start geht alles in einem Zug raus:
+      die CSV an die WiFi-Ziele, die ADS-B-JSON an die Flugzeug-Ziele, die Mesh-Liste an die Mesh-Ziele.
+      Jedes Ziel nimmt nur die Daten, die zu ihm passen.
+    </p>
+
+    <table id="fav-table">
+      <thead><tr><th>Name</th><th>Dateien</th><th>Ziele</th><th>Optionen</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <div id="fav-editor" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--line)">
+      <div class="form2">
+        <div class="field">
+          <label class="lbl">Name</label>
+          <input type="text" id="fav-name" placeholder="z.B. Wardrive + ADSB together">
+        </div>
+        <div class="field">
+          <label class="lbl">Dateien / Quellen</label>
+          <label class="chk"><input type="checkbox" id="fav-csv" checked> Wigle-CSV (Tracks)</label>
+          <label class="chk"><input type="checkbox" id="fav-adsb"> ADS-B-Quelle (JSON)</label>
+          <label class="chk"><input type="checkbox" id="fav-mesh"> Mesh-Quelle</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Tracks (nur Wigle-CSV)</label>
+        <div id="fav-tracks" class="tlist" style="max-height:150px; overflow:auto"></div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Ziele</label>
+        <div id="fav-targets" class="tlist" style="max-height:190px; overflow:auto"></div>
+      </div>
+
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="fav-delete"> Original-CSV nach Upload loeschen</label>
+        <label class="chk"><input type="checkbox" id="fav-convert"> Nur konvertieren (nicht senden)</label>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="btn sm" id="btn-fav-save">Speichern</button>
+        <button class="btn ghost sm" id="btn-fav-cancel">Abbrechen</button>
+        <span class="muted small" id="fav-hint"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" id="wardrive-view">
+    <div class="card col-4">
+      <h2>1 &middot; Ziele <span class="hint" id="tgt-count">0 gewaehlt</span></h2>
+      <div id="targets" class="tlist"></div>
+      <div class="sep"></div>
+      <label class="lbl">Modus</label>
+      <select id="sel-mode">
+        <option value="upload">Nur hochladen</option>
+        <option value="convert">Nur konvertieren (kein Upload)</option>
+      </select>
+      <p class="muted small" style="margin-top:8px">
+        Wigle 1.6 ist das kanonische Format. Ziele, die etwas anderes brauchen, bekommen
+        ihre eigene Datei vom Background-Converter.
+      </p>
+    </div>
+
+    <div class="card col-4">
+      <h2>2 &middot; Tracks <span class="hint" id="trk-count">0 gewaehlt</span></h2>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn ghost sm" id="btn-all">Alle</button>
+        <button class="btn ghost sm" id="btn-none">Keiner</button>
+        <button class="btn ghost sm" id="btn-fresh">Nicht hochgeladen</button>
+        <button class="btn sm" id="btn-merge" title="Auswahl zu einer CSV zusammenfuehren">Zusammenfuehren</button>
+      </div>
+      <div id="tracks" class="tlist" style="max-height:420px; overflow:auto"></div>
+    </div>
+
+    <div class="card col-4 amber">
+      <h2>3 &middot; Start</h2>
+      <label class="chk" style="margin-bottom:10px">
+        <input type="checkbox" id="chk-del"> Nach erfolgreichem Upload die Original-CSV loeschen
+      </label>
+      <button class="btn" id="btn-start" style="width:100%">Upload starten</button>
+      <div class="sep"></div>
+      <div class="kv2">
+        <span class="k">Status</span><span class="v" id="st-state">bereit</span>
+        <span class="k">Fortschritt</span><span class="v" id="st-prog">0 / 0</span>
+        <span class="k">Daten</span><span class="v" id="st-bytes">0 B</span>
+        <span class="k">Aktuell</span><span class="v" id="st-cur">-</span>
+      </div>
+      <div class="sep"></div>
+      <div class="console" id="log" style="max-height:260px"></div>
+    </div>
+
+    <div class="card col-12">
+      <h2>Auftragsliste</h2>
+      <table id="items">
+        <thead><tr><th>Ziel</th><th>Track</th><th>Status</th><th>Dateien</th><th>Groesse</th><th>Meldung</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid" id="source-view" style="display:none">
+    <div class="card col-5">
+      <h2>1 &middot; Quelle <span class="hint" id="src-state">nicht gelesen</span></h2>
+      <p class="muted small" id="src-hint"></p>
+      <div class="row" style="margin:12px 0">
+        <button class="btn" id="btn-scan">Quelle einlesen</button>
+        <a class="btn ghost" href="settings.html">Quelle einstellen</a>
+        <a class="btn ghost" id="btn-export" href="/api/live/adsb/export" download>JSON (Webformular)</a>
+      </div>
+      <div class="kv2" id="src-info"></div>
+      <div class="sep"></div>
+      <div class="kv2" id="budget-info"></div>
+      <div class="sep"></div>
+      <h2>Ziele <span class="hint" id="tgt-count2">0 gewaehlt</span></h2>
+      <div id="targets2" class="tlist"></div>
+    </div>
+
+    <div class="card col-7">
+      <h2>Erkannte Datensaetze</h2>
+      <div style="max-height:420px; overflow:auto">
+        <table id="scan-table">
+          <thead id="scan-head"></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="sep"></div>
+      <div class="row">
+        <button class="btn amber" id="btn-start2">Upload starten</button>
+        <span class="muted small" id="src-note"></span>
+      </div>
+      <div class="sep"></div>
+      <h2>Protokoll</h2>
+      <div class="console" id="log2" style="max-height:240px"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/i18n.js"></script>
+<script src="js/hub.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let targets = [], tracks = [];
+const selTargets = new Set(), selTracks = new Set();
+const homeByName = {};
+const KIND = currentKind();
+
+function linkify(name) {
+  const url = homeByName[name];
+  if (!url) return esc(name);
+  return `<a class="tlink" href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`;
+}
+
+function renderTargets(container, counter) {
+  const list = filterTargetsByKind(targets);
+  container.innerHTML = list.length ? list.map(t => {
+    const ok = !t.unavailable;
+    const miss = t.credentials.filter(c => c.secret && !c.hasValue);
+    const label = t.unavailable ? esc(t.unavailableNote) :
+      (t.credentials.length === 0 ? (t.noAuth ? 'bereit' : 'Key im Bereich ' + t.scope) :
+        (miss.length ? `fehlt: ${miss.map(c => esc(c.label)).join(', ')}` : 'bereit'));
+    return `<label class="titem ${ok ? '' : 'off'}" data-id="${t.id}">
+      <input type="checkbox" value="${t.id}" ${ok ? '' : 'disabled'}>
+      <span class="ti"><b><a class="tlink" href="${esc(t.homepage)}" target="_blank" rel="noopener">${esc(t.name)}</a></b>
+        <span>${label} &middot; ${t.acceptsWigle16 ? 'Wigle 1.6' : esc(t.format)}</span></span>
+    </label>`;
+  }).join('') : '<div class="muted small">Kein Ziel fuer diese Datenart.</div>';
+
+  container.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) selTargets.add(cb.value); else selTargets.delete(cb.value);
+      updateCount();
+    });
+  });
+  updateCount();
+}
+
+function updateCount() {
+  $('#tgt-count').textContent = t('{0} gewaehlt', selTargets.size);
+  $('#trk-count').textContent = t('{0} gewaehlt', selTracks.size);
+  const c2 = $('#tgt-count2');
+  if (c2) c2.textContent = t('{0} gewaehlt', selTargets.size);
+  $('#btn-start').disabled = selTargets.size === 0 || selTracks.size === 0;
+  const b2 = $('#btn-start2');
+  if (b2) b2.disabled = selTargets.size === 0;
+}
+
+// --------------------------------------------------------- Favoriten
+
+let favorites = [];
+let favEditId = null;
+
+async function loadFavorites() {
+  const s = await api('/api/settings');
+  favorites = s.favorites || [];
+  renderFavorites();
+}
+
+function favKinds(f) {
+  const k = [];
+  if (f.trackIds && f.trackIds.length) k.push('wardrive');
+  if (f.includeAdsb) k.push('adsb');
+  if (f.includeMesh) k.push('mesh');
+  return k;
+}
+
+function renderFavorites() {
+  const tb = document.querySelector('#fav-table tbody');
+  if (!favorites.length) {
+    tb.innerHTML = '<tr><td colspan="5" class="muted">Keine Favoriten - "Neue Zeile" anlegen.</td></tr>';
+    return;
+  }
+  tb.innerHTML = favorites.map(f => {
+    const files = [];
+    if (f.trackIds && f.trackIds.length) files.push(`${f.trackIds.length} CSV`);
+    if (f.includeAdsb) files.push('ADS-B JSON');
+    if (f.includeMesh) files.push('Mesh');
+    const tnames = (f.targets || []).map(id => (targets.find(t => t.id === id) || {}).name || id);
+    return `<tr>
+      <td><b>${esc(f.name || 'Favorit')}</b></td>
+      <td class="small">${esc(files.join(' + ') || '-')}</td>
+      <td class="small">${esc(tnames.join(', ') || '-')}</td>
+      <td class="small muted">${f.deleteAfter ? 'loeschen' : ''}${f.mode === 'convert' ? ' nur konvertieren' : ''}</td>
+      <td class="right nowrap">
+        <button class="btn sm" data-run="${esc(f.id)}">Start</button>
+        <button class="btn ghost sm" data-edit="${esc(f.id)}">Bearbeiten</button>
+        <button class="btn ghost sm" data-del="${esc(f.id)}">Loeschen</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  tb.querySelectorAll('[data-run]').forEach(b => b.addEventListener('click', () => runFavorite(b.dataset.run)));
+  tb.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => editFavorite(b.dataset.edit)));
+  tb.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => deleteFavorite(b.dataset.del)));
+}
+
+async function runFavorite(id) {
+  const f = favorites.find(x => x.id === id);
+  if (!f) return;
+  const kinds = favKinds(f);
+  if (!kinds.length) { toast('Favorit ohne Dateien', 'bad'); return; }
+
+  try {
+    await api('/api/upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        favoriteId: f.id,
+        kinds: kinds,
+        targets: f.targets || [],
+        trackIds: f.trackIds || [],
+        deleteSourceCsv: !!f.deleteAfter,
+        mode: f.mode || 'upload'
+      })
+    });
+    toast(`Favorit "${f.name}" gestartet (${kinds.length} Datenarten, ${(f.targets || []).length} Ziele)`, 'ok');
+  } catch (e) {
+    toast('Start fehlgeschlagen: ' + e.message, 'bad');
+  }
+}
+
+function editFavorite(id) {
+  const f = favorites.find(x => x.id === id);
+  if (!f) return;
+  favEditId = id;
+  $('#fav-name').value = f.name || '';
+  $('#fav-csv').checked = !!(f.trackIds && f.trackIds.length);
+  $('#fav-adsb').checked = !!f.includeAdsb;
+  $('#fav-mesh').checked = !!f.includeMesh;
+  $('#fav-delete').checked = !!f.deleteAfter;
+  $('#fav-convert').checked = (f.mode || 'upload') === 'convert';
+
+  document.querySelectorAll('#fav-tracks [data-track]').forEach(cb => {
+    cb.checked = (f.trackIds || []).includes(cb.dataset.track);
+  });
+  document.querySelectorAll('#fav-targets [data-tg]').forEach(cb => {
+    cb.checked = (f.targets || []).includes(cb.dataset.tg);
+  });
+
+  $('#fav-editor').style.display = '';
+  $('#fav-hint').textContent = 'Favorit bearbeiten';
+}
+
+function newFavorite() {
+  favEditId = null;
+  $('#fav-name').value = '';
+  $('#fav-csv').checked = true;
+  $('#fav-adsb').checked = false;
+  $('#fav-mesh').checked = false;
+  $('#fav-delete').checked = false;
+  $('#fav-convert').checked = false;
+  document.querySelectorAll('#fav-tracks input, #fav-targets input').forEach(cb => cb.checked = false);
+  $('#fav-editor').style.display = '';
+  $('#fav-hint').textContent = 'Neuer Favorit';
+}
+
+async function saveFavorite() {
+  const fav = {
+    id: favEditId || undefined,
+    name: $('#fav-name').value.trim() || 'Favorit',
+    enabled: true,
+    targets: [...document.querySelectorAll('#fav-targets input:checked')].map(cb => cb.dataset.tg),
+    trackIds: [...document.querySelectorAll('#fav-tracks input:checked')].map(cb => cb.dataset.track),
+    includeAdsb: $('#fav-adsb').checked,
+    includeMesh: $('#fav-mesh').checked,
+    deleteAfter: $('#fav-delete').checked,
+    mode: $('#fav-convert').checked ? 'convert' : 'upload'
+  };
+  if (!fav.targets.length) { toast('Mindestens ein Ziel waehlen', 'bad'); return; }
+  if (!favKinds(fav).length) { toast('Mindestens eine Quelle waehlen', 'bad'); return; }
+
+  const list = favorites.filter(f => f.id !== favEditId).concat([fav]);
+  try {
+    await api('/api/settings', { method: 'PUT', body: JSON.stringify({ favorites: list }) });
+    favorites = list;
+    renderFavorites();
+    $('#fav-editor').style.display = 'none';
+    toast('Favorit gespeichert', 'ok');
+  } catch (e) {
+    toast('Speichern fehlgeschlagen: ' + e.message, 'bad');
+  }
+}
+
+async function deleteFavorite(id) {
+  const list = favorites.filter(f => f.id !== id);
+  try {
+    await api('/api/settings', { method: 'PUT', body: JSON.stringify({ favorites: list }) });
+    favorites = list;
+    renderFavorites();
+  } catch (e) {
+    toast('Loeschen fehlgeschlagen: ' + e.message, 'bad');
+  }
+}
+
+function renderFavoritePickers() {
+  const tt = document.getElementById('fav-tracks');
+  tt.innerHTML = tracks.length ? tracks.map(t => `<label class="titem">
+      <input type="checkbox" data-track="${esc(t.id)}">
+      <span class="ti"><b>${esc(t.name)}</b><span>${fmtNum(t.pointCount)} Punkte &middot; ${esc(t.format)}</span></span>
+    </label>`).join('') : '<div class="muted small">Keine Tracks importiert.</div>';
+
+  const tg = document.getElementById('fav-targets');
+  tg.innerHTML = targets.map(t => `<label class="titem">
+      <input type="checkbox" data-tg="${esc(t.id)}">
+      <span class="ti"><b>${esc(t.name)}</b><span>${esc((t.kinds || []).join(', '))}</span></span>
+    </label>`).join('');
+}
+
+$('#btn-fav-new').addEventListener('click', newFavorite);
+$('#btn-fav-save').addEventListener('click', saveFavorite);
+$('#btn-fav-cancel').addEventListener('click', () => { $('#fav-editor').style.display = 'none'; });
+
+async function load() {
+  targets = await api('/api/targets');
+  tracks = await api('/api/tracks');
+  targets.forEach(t => { homeByName[t.name] = t.homepage; });
+
+  if (KIND === 'wardrive') {
+    renderTargets($('#targets'), 'tgt-count');
+    renderFavoritePickers();
+    loadFavorites();
+    $('#tracks').innerHTML = tracks.length ? tracks.map(t => {
+      const done = Object.values(t.uploads || {}).filter(u => u.status === 'Success').length;
+      return `<label class="titem" data-id="${t.id}">
+        <input type="checkbox" value="${t.id}">
+        <span class="ti"><b>${esc(t.name)}</b>
+          <span>${fmtNum(t.pointCount)} Punkte &middot; ${fmtNum(t.rowCount)} Zeilen &middot; ${esc(t.format)}
+          ${done ? ` &middot; <span class="tag ok">${done}x hochgeladen</span>` : ''}
+          ${t.sourceStillExists ? '' : ' &middot; <span class="tag">Archiv</span>'}</span></span>
+      </label>`;
+    }).join('') : '<div class="muted small">Keine Tracks - erst im Dashboard importieren.</div>';
+
+    $('#tracks').querySelectorAll('input[type=checkbox]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) selTracks.add(cb.value); else selTracks.delete(cb.value);
+        updateCount();
+      });
+    });
+  } else {
+    renderTargets($('#targets2'), 'tgt-count2');
+    renderFavoritePickers();
+    loadFavorites();
+    const isAdsb = KIND === 'adsb';
+    $('#src-hint').textContent = isAdsb
+      ? 'Liest die konfigurierte ADS-B-Quelle (dump1090/readsb URL, Datei oder Mayhem-Konsole).'
+      : 'Liest die konfigurierte Mesh-Quelle (MeshCore/Meshtastic JSON, Datei oder Konsole).';
+    $('#src-hint').innerHTML += ' <a class="actlink" href="settings.html">Quelle einstellen</a>';
+    $('#scan-head').innerHTML = isAdsb
+      ? '<tr><th>ICAO</th><th>Rufzeichen</th><th class="num">Hoehe</th><th class="num">Speed</th><th class="num">Kurs</th><th>Position</th></tr>'
+      : '<tr><th>Node-ID</th><th>Name</th><th>Typ</th><th>Netz</th><th class="num">SNR</th><th>Position</th></tr>';
+    await loadLive();
+  }
+}
+
+async function loadLive() {
+  const isAdsb = KIND === 'adsb';
+  const data = await api(isAdsb ? '/api/live/adsb' : '/api/live/mesh');
+  const items = isAdsb ? data.aircraft : data.nodes;
+  $('#src-state').textContent = items.length ? (items.length + ' Datensaetze') : 'nichts gelesen';
+  $('#src-info').innerHTML = isAdsb
+    ? `<span class="k">Quelle</span><span class="v small">${esc(data.source || '-')}</span>
+       <span class="k">Letztes Update</span><span class="v small">${data.at ? fmtDate(data.at) : '-'}</span>
+       <span class="k">Mit Position</span><span class="v small">${items.filter(a => a.lat != null && a.lon != null).length}</span>`
+    : `<span class="k">Quelle</span><span class="v small">${esc(data.source || '-')}</span>
+       <span class="k">Letztes Update</span><span class="v small">${data.at ? fmtDate(data.at) : '-'}</span>
+       <span class="k">Mit Position</span><span class="v small">${items.filter(n => n.lat != null && n.lon != null).length}</span>`;
+
+  const tb = document.querySelector('#scan-table tbody');
+  tb.innerHTML = items.length ? items.slice(0, 300).map(a => isAdsb    ? `<tr><td><b>${esc(a.icao)}</b></td><td>${esc(a.callsign || '-')}</td>
+       <td class="num">${a.altFt} ft</td><td class="num">${a.speedKt} kt</td><td class="num">${a.heading}&deg;</td>
+       <td class="small muted">${a.lat != null ? a.lat.toFixed(4) + ', ' + a.lon.toFixed(4) : 'keine Position'}</td></tr>`
+    : `<tr><td><b>${esc(a.nodeId)}</b></td><td>${esc(a.name || '-')}</td><td>${esc(a.nodeType)}</td>
+       <td>${esc(a.network)}</td><td class="num">${a.rssi ?? '-'}</td>
+       <td class="small muted">${a.lat != null ? a.lat.toFixed(4) + ', ' + a.lon.toFixed(4) : 'keine Position'}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="muted">Noch nichts gelesen - "Quelle einlesen" klicken.</td></tr>';
+
+  await loadBudget();
+}
+
+async function loadBudget() {
+  const b = await api('/api/budget');
+  const s = await api('/api/sent');
+  const box = document.getElementById('budget-info');
+  if (!box) return;
+  const rows = [];
+  if (b.scopes.length) {
+    b.scopes.forEach(x => rows.push(
+      `<span class="k">Tagesbudget ${esc(x.scope)}</span>
+       <span class="v small">${x.usedMb} MB von 240 MB (UTC-Tag)</span>`));
+  }
+  const sent = Object.entries(s.counts || {});
+  if (sent.length) {
+    rows.push(`<span class="k">Heute schon gesendet</span>
+      <span class="v small">${sent.map(([k, v]) => `${esc(k)}: ${v}`).join(', ')}</span>`);
+  }
+  box.innerHTML = rows.length ? rows.join('') :
+    '<span class="k">Tagesbudget</span><span class="v small">heute noch nichts gesendet</span>';
+}
+
+$('#btn-scan').addEventListener('click', async () => {
+  const btn = $('#btn-scan');
+  btn.disabled = true; btn.textContent = 'lese ...';
+  try {
+    const r = await api(KIND === 'adsb' ? '/api/scan/adsb' : '/api/scan/mesh', { method: 'POST', body: '{}' });
+    $('#src-note').textContent = r.note || '';
+    toast(r.note || 'Scan fertig', r.count ? 'ok' : 'bad');
+    await loadLive();
+  } catch (e) {
+    toast('Scan fehlgeschlagen: ' + e.message, 'bad');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Quelle einlesen';
+  }
+});
+
+$('#btn-all').addEventListener('click', () => {
+  selTracks = new Set(tracks.map(t => t.id));
+  $('#tracks').querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = true);
+  updateCount();
+});
+$('#btn-none').addEventListener('click', () => {
+  selTracks.clear();
+  $('#tracks').querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = false);
+  updateCount();
+});
+$('#btn-fresh').addEventListener('click', () => {
+  selTracks = new Set(tracks.filter(t => !Object.values(t.uploads || {}).some(u => u.status === 'Success')).map(t => t.id));
+  $('#tracks').querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = selTracks.has(cb.value));
+  updateCount();
+});
+
+$('#btn-merge').addEventListener('click', async () => {
+  if (!selTracks.size) { toast('Erst Tracks auswaehlen', 'bad'); return; }
+  const btn = $('#btn-merge');
+  btn.disabled = true; btn.textContent = 'merge ...';
+  try {
+    const t = await api('/api/tracks/merge', {
+      method: 'POST',
+      body: JSON.stringify({ trackIds: [...selTracks], removeDuplicates: true, name: 'merged' })
+    });
+    toast(`Zusammengefuehrt: ${t.name} (${fmtNum(t.rowCount)} Zeilen)`, 'ok');
+    selTracks.clear(); selTracks.add(t.id);
+    await load();
+    $('#tracks').querySelectorAll('input[type=checkbox]').forEach(cb => {
+      if (cb.value === t.id) cb.checked = true;
+    });
+    updateCount();
+  } catch (e) {
+    toast('Zusammenfuehren fehlgeschlagen: ' + e.message, 'bad');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Zusammenfuehren';
+  }
+});
+
+async function startUpload() {
+  const kind = KIND;
+  const body = {
+    targets: [...selTargets],
+    trackIds: kind === 'wardrive' ? [...selTracks] : [],
+    deleteSourceCsv: $('#chk-del') ? $('#chk-del').checked : false,
+    mode: kind === 'wardrive' ? $('#sel-mode').value : 'upload',
+    kind: kind
+  };
+  try {
+    await api('/api/upload', { method: 'POST', body: JSON.stringify(body) });
+    toast('Upload gestartet', 'ok');
+  } catch (e) {
+    toast('Start fehlgeschlagen: ' + e.message, 'bad');
+  }
+}
+$('#btn-start').addEventListener('click', startUpload);
+$('#btn-start2').addEventListener('click', startUpload);
+
+async function poll() {
+  const st = await api('/api/upload/status');
+  const cur = st.current;
+  const logBox = KIND === 'wardrive' ? $('#log') : $('#log2');
+
+  const stateEl = KIND === 'wardrive' ? $('#st-state') : null;
+  if (stateEl) {
+    stateEl.innerHTML = cur
+      ? (cur.running ? '<span class="tag info">laeuft</span>' : '<span class="tag ok">fertig</span>')
+      : 'bereit';
+    $('#st-prog').textContent = cur ? `${cur.done} / ${cur.total}` : '0 / 0';
+    $('#st-bytes').textContent = fmtBytes(cur ? cur.bytes : 0);
+    $('#st-cur').textContent = cur && cur.currentItem ? cur.currentItem : '-';
+  }
+
+  logBox.innerHTML = (st.log || []).map(l => {
+    const cls = l.level === 'ok' ? 'ok' : l.level === 'warn' ? 'warn' : l.level === 'error' ? 'error' : 'info';
+    return `<div><span class="t">${fmtTime(l.ts)}</span><span class="${cls}">${esc(l.text)}</span></div>`;
+  }).join('') || '<div class="muted">Noch keine Aktivitaet.</div>';
+  logBox.scrollTop = logBox.scrollHeight;
+
+  if (cur && cur.kind === KIND) {
+    document.querySelector('#items tbody').innerHTML = cur.items.map(i => `<tr>
+        <td>${linkify(i.target)}</td>
+        <td>${esc(i.trackName)}</td>
+        <td>${statusTag(i.status)}</td>
+        <td class="num">${i.files || 0}</td>
+        <td class="num">${fmtBytes(i.bytes || 0)}</td>
+        <td class="small muted">${esc(i.message || '')}</td>
+      </tr>`).join('');
+  }
+}
+
+renderKindBar('kindbar');
+setupLangSwitch('langbar');
+setupMultiFileUpload('mfup-files', 'mfup', KIND, async (res) => {
+  await load();
+  if (KIND !== 'wardrive') { await loadLive(); return; }
+  // frisch hochgeladene Tracks direkt auswaehlen
+  const ids = (res && res.trackIds) || [];
+  if (ids.length) {
+    selTracks.clear();
+    ids.forEach(id => selTracks.add(id));
+    document.querySelectorAll('#tracks input[type=checkbox]').forEach(cb => {
+      cb.checked = selTracks.has(cb.value);
+    });
+    toast(`${ids.length} Track(s) importiert und ausgewaehlt`, 'ok');
+  }
+  updateCount();
+});
+if (KIND !== 'wardrive') {
+  $('#wardrive-view').style.display = 'none';
+  $('#source-view').style.display = '';
+}
+load().then(() => { updateCount(); applyI18n(document); });
+poll();
+setInterval(() => { poll().then(() => applyI18n(document)); }, 2000);
+</script>
+</body>
+</html>

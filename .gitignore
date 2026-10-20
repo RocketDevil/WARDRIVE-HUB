@@ -1,0 +1,16 @@
+# Build-Artefakte
+bin/
+obj/
+publish/
+release/
+*.user
+.vs/
+
+# Laufzeitdaten (Credentials, Tracks, Budget) - niemals einchecken
+data/
+portable.dat
+
+# Logs / Editoren
+*.log
+Thumbs.db
+.DS_Store

@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PURE Flasher &middot; MeshCore / Meshtastic / ESP32</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 0; }
+  .page { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 18px 20px 60px; }
+  .drop { border: 1px dashed var(--line); border-radius: var(--radius); padding: 26px; text-align: center;
+          color: var(--muted); background: rgba(0,229,255,.03); transition: .15s; cursor: pointer; }
+  .drop:hover, .drop.over { border-color: var(--cyan); color: var(--cyan); background: rgba(0,229,255,.07); }
+  .tabs2 { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs2 button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent;
+                  color: var(--muted); cursor: pointer; font-family: var(--display); font-size: 10px;
+                  letter-spacing: 1px; text-transform: uppercase; }
+  .tabs2 button.active { color: var(--cyan); border-color: var(--cyan); background: rgba(0,229,255,.1); }
+  .bar { height: 10px; border: 1px solid var(--line); border-radius: 6px; background: #070c12; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan-dim), var(--cyan));
+               box-shadow: 0 0 12px var(--cyan); transition: width .2s; }
+  header.top { margin-bottom: 18px; }
+  .hubver { margin-top: 10px; font-size: 11px; letter-spacing: 1px; color: var(--muted);
+            border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; display: inline-block; }
+  .hubver b { color: var(--cyan); }
+  .hubver a { color: var(--cyan); text-decoration: none; border-bottom: 1px solid rgba(0,229,255,.35); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div class="logo"></div>
+    <div class="brand">
+      <h1>PURE FLASHER</h1>
+      <div class="sub">MeshCore &middot; Meshtastic &middot; ESP32 &middot; im Browser</div>
+    </div>
+    <div class="hubver" id="hubver">Hub-Version: <b>-</b></div>
+  </header>
+
+  <div class="grid">
+    <div class="card col-12">
+      <h2>Firmware</h2>
+      <div class="tabs2" id="fw-tabs">
+        <button data-tab="local" class="active">Lokale Datei</button>
+        <button data-tab="meshcore">MeshCore</button>
+        <button data-tab="meshtastic">Meshtastic</button>
+        <button data-tab="uf2">UF2 (nRF52 / RP2040)</button>
+      </div>
+
+      <div id="tab-local">
+        <div class="drop" id="drop">
+          <div style="font-size:26px">&#128230;</div>
+          <div><b>.bin hierher ziehen</b> oder klicken zum Auswaehlen</div>
+          <div class="small" style="margin-top:6px">ESP32: <code>*-merged.bin</code> (Offset 0) oder App-Binary (Offset 0x10000)</div>
+        </div>
+        <input type="file" id="file" style="display:none" accept=".bin">
+        <div class="sep"></div>
+        <div class="row">
+          <label class="lbl" style="margin:0">Offset</label>
+          <input type="text" id="offset" value="0x0" style="width:110px"
+                 title="Hex oder Dezimal - 0x0 fuer zusammengebaute Images, 0x10000 fuer reine App-Binaries">
+          <label class="chk"><input type="checkbox" id="chk-erase"> Flash vorher loeschen</label>
+          <label class="chk"><input type="checkbox" id="chk-auto" checked> Offset automatisch waehlen</label>
+        </div>
+        <div class="muted small" style="margin-top:6px">
+          <code>0x0</code> = zusammengebaute Images (Bootloader+Partitions+App) &middot;
+          <code>0x10000</code> = reine App-Binary &middot; freie Eingabe moeglich.
+        </div>
+      </div>
+
+      <div id="tab-meshcore" style="display:none">
+        <div class="row" style="margin-bottom:10px">
+          <select id="mc-role" style="flex:1">
+            <option value="companion">Companion</option>
+            <option value="repeater">Repeater</option>
+            <option value="room-server">Room Server</option>
+          </select>
+          <input type="text" id="mc-filter" placeholder="Board-Filter, z.B. Heltec_v3" style="flex:2">
+          <button class="btn ghost sm" id="btn-mc-load">Releases laden</button>
+        </div>
+        <div class="muted small" id="mc-note">GitHub-Releases von meshcore-dev/MeshCore</div>
+        <div class="sep"></div>
+        <div style="max-height:300px; overflow:auto">
+          <table id="mc-list">
+            <thead><tr><th>Datei</th><th>Groesse</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-meshtastic" style="display:none">
+        <div class="row" style="margin-bottom:10px">
+          <button class="btn ghost sm" id="btn-mt-load">Meshtastic-Index laden</button>
+          <span class="muted small" id="mt-note">release.meshtastic.org</span>
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <select id="mt-target" style="flex:1"></select>
+          <button class="btn ghost sm" id="btn-mt-info">Zieldateien</button>
+        </div>
+        <div style="max-height:260px; overflow:auto">
+          <table id="mt-list">
+            <thead><tr><th>Datei</th><th>Groesse</th><th>Typ</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-uf2" style="display:none">
+        <p class="muted small">
+          nRF52 (T-Echo, RAK, ThinkNode, Station) und RP2040 (PicoW) werden per <b>UF2</b> geflasht:
+          Board in DFU-/BOOT-Modus starten, das Laufwerk erscheint, <b>.uf2 auf das Laufwerk ziehen</b>.
+          Web Serial kann kein UF2 - dafuer die offiziellen Flashers:
+        </p>
+        <div class="row">
+          <a class="btn ghost sm" href="https://flasher.meshcore.io" target="_blank" rel="noopener">MeshCore Flasher</a>
+          <a class="btn ghost sm" href="https://flasher.meshtastic.org" target="_blank" rel="noopener">Meshtastic Flasher</a>
+          <a class="btn ghost sm" href="https://flash.halehound.com" target="_blank" rel="noopener">HaleHound</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card col-12">
+      <h2>Flashen</h2>
+      <div class="row" style="margin-bottom:12px">
+        <button class="btn" id="btn-flash">Verbinden &amp; Flashen</button>
+        <button class="btn ghost" id="btn-detect">Nur Chip erkennen</button>
+        <span class="muted small" id="fw-state">keine Datei gewaehlt</span>
+      </div>
+      <div class="bar"><div id="bar"></div></div>
+      <div class="sep"></div>
+      <div class="console" id="log" style="max-height:320px"></div>
+      <div class="sep"></div>
+      <p class="muted small">
+        Laeuft komplett im Browser ueber <b>Web Serial</b> - keine Installation, keine Daten verlassen den Rechner.
+        Benoetigt Chrome/Edge und eine sichere Kontext-Adresse (<code>https://</code> oder <code>http://localhost</code>).
+        Fuer CP210x/CH340 muss der Windows-Treiber installiert sein.
+      </p>
+    </div>
+    <div class="card col-12">
+      <h2>Andere Flasher</h2>
+      <p class="muted small">Falls dir dieser Flasher nicht taugt - hier die Alternativen, alle ebenfalls im Browser:</p>
+      <div class="targets" id="alt-flasher"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { ESPLoader, Transport, HardReset } from './lib/esptool-js.bundle.js';
+
+const $ = s => document.querySelector(s);
+let selected = null, esploader = null, transport = null;
+
+// ------------------------------------------------------- Alternative Flasher
+
+const ALT_FLASHER = [
+  { name: 'ESPConnect', by: 'The Last Outpost Workshop',
+    desc: 'Web-Flasher fuer ESP32 mit Web Serial - gut geeignet, wenn dieser Flasher nicht passt.',
+    url: 'https://thelastoutpostworkshop.github.io/ESPConnect/', tag: 'ESP32' },
+  { name: 'MeshCore Flasher', by: 'meshcore-dev',
+    desc: 'Offizieller MeshCore-Flasher: ESP32 per Web Serial, nRF52 per WebUSB-DFU, UF2-Drag&Drop.',
+    url: 'https://flasher.meshcore.io', tag: 'MeshCore' },
+  { name: 'Meshtastic Flasher', by: 'meshtastic',
+    desc: 'Offizieller Meshtastic-Flasher mit 158 Board-Zielen, Update und Full-Install.',
+    url: 'https://flasher.meshtastic.org', tag: 'Meshtastic' },
+  { name: 'HaleHound', by: 'JesseCHale',
+    desc: 'Flasher fuer das HaleHound-CYD - ESP32-S3, schreibt direkt ins Wigle-Format.',
+    url: 'https://flash.halehound.com', tag: 'Wardrive' },
+  { name: 'ESP Web Tools', by: 'Espressif (Apache-2.0)',
+    desc: 'Der offizielle Espressif-Flasher als Komponente.',
+    url: 'https://esphome.github.io/esp-web-tools/', tag: 'ESP32' }
+];
+
+document.getElementById('alt-flasher').innerHTML = ALT_FLASHER.map(f => `<div class="tcard">
+  <div class="tn"><b><a class="tlink" href="${f.url}" target="_blank" rel="noopener">${f.name}</a></b>
+    <span class="tag">${f.tag}</span></div>
+  <div class="td">${f.desc}</div>
+  <div class="tf"><span class="badge">${f.by}</span>
+    <a class="btn ghost sm" href="${f.url}" target="_blank" rel="noopener">oeffnen</a></div>
+</div>`).join('');
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmtBytes(n) {
+  if (!n) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+  return (n / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + ' ' + u[i];
+}
+function log(text, cls = 'info') {
+  const box = $('#log');
+  const div = document.createElement('div');
+  const t = new Date().toLocaleTimeString('de-DE', { hour12: false });
+  div.innerHTML = `<span class="t">${t}</span><span class="${cls}">${esc(text)}</span>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ------------------------------------------------------- Hub-Version (version.json)
+
+// Die Versionsdatei liegt neben dieser Seite (GitHub Pages). Wird sie von
+// build-release.cmd geschrieben, steht hier die aktuelle Hub-Version.
+fetch('version.json', { cache: 'no-store' })
+  .then(r => (r.ok ? r.json() : null))
+  .then(j => {
+    if (!j || !j.version) return;
+    const el = $('#hubver');
+    el.innerHTML = 'Hub <b>' + esc(j.version) + '</b>' +
+      (j.notes ? ' &middot; ' + esc(j.notes) : '') +
+      (j.url ? ' &middot; <a href="' + esc(j.url) + '" target="_blank" rel="noopener">Download</a>' : '');
+  })
+  .catch(() => { });
+
+// ------------------------------------------------------------------ Datei
+
+const drop = $('#drop');
+const fileInput = $('#file');
+drop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) pickFile(fileInput.files[0]); });
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) pickFile(f); });
+
+// Offset: Hex (0x10000) oder Dezimal, frei waehlbar
+function parseOffset(text, fallback) {
+  if (text === undefined || text === null) return fallback;
+  const t = String(text).trim().toLowerCase();
+  if (!t) return fallback;
+  const v = t.startsWith('0x') ? parseInt(t.slice(2), 16) : parseInt(t, 10);
+  return isNaN(v) ? fallback : v;
+}
+function setOffset(v) { $('#offset').value = '0x' + v.toString(16); }
+function offsetState() {
+  const auto = $('#chk-auto').checked;
+  const fallback = selected ? selected.offset : 0;
+  return auto ? fallback : parseOffset($('#offset').value, fallback);
+}
+
+async function pickFile(file) {
+  if (file.name.toLowerCase().endsWith('.uf2')) {
+    log('UF2-Dateien koennen nicht ueber Web Serial geflasht werden - auf das Board-Laufwerk ziehen.', 'warn');
+    return;
+  }
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const merged = /-merged\.bin$/i.test(file.name);
+  selected = { name: file.name, data: buf, offset: merged ? 0 : 0x10000, erase: merged };
+  if ($('#chk-auto').checked) setOffset(selected.offset);
+  $('#fw-state').textContent = `${file.name} (${fmtBytes(buf.length)}) - Offset 0x${offsetState().toString(16)}`;
+  log(`Firmware gewaehlt: ${file.name}, ${fmtBytes(buf.length)}`);
+}
+
+async function pickRemote(name, url, offset, erase) {
+  log('lade ' + url + ' ...');
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  selected = { name, data: buf, offset, erase: !!erase };
+  if ($('#chk-auto').checked) setOffset(selected.offset);
+  $('#fw-state').textContent = `${name} (${fmtBytes(buf.length)}) - Offset 0x${offsetState().toString(16)}`;
+  log(`Firmware geladen: ${name}, ${fmtBytes(buf.length)}`);
+  return buf;
+}
+
+$('#offset').addEventListener('input', () => {
+  if (selected) {
+    $('#fw-state').textContent = `${selected.name} (${fmtBytes(selected.data.length)}) - Offset 0x${offsetState().toString(16)}`;
+  }
+});
+
+// ------------------------------------------------------------- Quellen
+
+$('#btn-mc-load').addEventListener('click', async () => {
+  const role = $('#mc-role').value;
+  const filter = ($('#mc-filter').value || '').toLowerCase();
+  const note = $('#mc-note');
+  note.textContent = 'lade Releases ...';
+  try {
+    const rel = await fetch('https://api.github.com/repos/meshcore-dev/MeshCore/releases?per_page=30',
+      { headers: { 'Accept': 'application/vnd.github+json' } });
+    if (!rel.ok) throw new Error('HTTP ' + rel.status);
+    const list = await rel.json();
+    const tag = list.find(r => r.tag_name && r.tag_name.toLowerCase().startsWith(role + '-'));
+    if (!tag) { note.textContent = 'kein Release fuer ' + role; return; }
+
+    const assets = tag.assets
+      .filter(a => a.name.toLowerCase().endsWith('.bin') || a.name.toLowerCase().endsWith('.uf2'))
+      .filter(a => !filter || a.name.toLowerCase().includes(filter))
+      .slice(0, 300);
+
+    note.textContent = `${tag.tag_name} - ${assets.length} Treffer`;
+    document.querySelector('#mc-list tbody').innerHTML = assets.map(a => `<tr>
+        <td class="small">${esc(a.name)}</td>
+        <td class="num small">${fmtBytes(a.size)}</td>
+        <td>${a.name.toLowerCase().endsWith('.uf2')
+              ? '<span class="tag warn">UF2</span>'
+              : `<button class="btn ghost sm" data-url="${esc(a.browser_download_url)}" data-name="${esc(a.name)}">waehlen</button>`}</td>
+      </tr>`).join('');
+
+    document.querySelectorAll('#mc-list [data-url]').forEach(b => {
+      b.addEventListener('click', async () => {
+        try {
+          const merged = /-merged\.bin$/i.test(b.dataset.name);
+          await pickRemote(b.dataset.name, b.dataset.url, merged ? 0 : 0x10000, merged);
+        } catch (e) { log('Download: ' + e.message, 'error'); }
+      });
+    });
+  } catch (e) {
+    note.textContent = 'Fehler: ' + e.message;
+    log('MeshCore-Releases: ' + e.message, 'error');
+  }
+});
+
+$('#btn-mt-load').addEventListener('click', async () => {
+  const note = $('#mt-note');
+  note.textContent = 'lade Index ...';
+  try {
+    let version = null, targets = [];
+    try {
+      const idx = await fetch('https://nightly.meshtastic.org/index.json');
+      const d = await idx.json();
+      version = d.version; targets = d.targets || [];
+    } catch { }
+    if (!targets.length) {
+      const rel = await fetch('https://release.meshtastic.org/index.json');
+      const d = await rel.json();
+      version = d.version; targets = d.targets || [];
+    }
+    note.textContent = 'Version ' + version;
+    $('#mt-target').innerHTML = targets.map(t => `<option value="${esc(t.board)}">${esc(t.board)} (${esc(t.platform)})</option>`).join('');
+    window.__mt = { version, targets };
+    await loadMtTarget();
+  } catch (e) {
+    note.textContent = 'Fehler: ' + e.message;
+    log('Meshtastic-Index: ' + e.message, 'error');
+  }
+});
+
+async function loadMtTarget() {
+  const board = $('#mt-target').value;
+  if (!board || !window.__mt) return;
+  const version = window.__mt.version;
+  const url = `https://release.meshtastic.org/${version}/firmware-${board}-${version}.mt.json`;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const m = await r.json();
+    const base = `https://release.meshtastic.org/${version}/`;
+    document.querySelector('#mt-list tbody').innerHTML = (m.files || []).map(f => {
+      const isUf2 = f.name.endsWith('.uf2');
+      const isFactory = f.name.includes('factory');
+      const offset = isFactory ? 0 : 0x10000;
+      return `<tr>
+          <td class="small">${esc(f.name)}</td>
+          <td class="num small">${fmtBytes(f.bytes || 0)}</td>
+          <td><span class="tag">${isUf2 ? 'UF2' : (isFactory ? 'factory' : (f.part_name || 'app'))}</span></td>
+          <td>${isUf2 ? '<span class="tag warn">nur Datei</span>'
+              : `<button class="btn ghost sm" data-url="${esc(base + f.name)}" data-name="${esc(f.name)}" data-off="${offset}">waehlen</button>`}</td>
+        </tr>`;
+    }).join('');
+
+    document.querySelectorAll('#mt-list [data-url]').forEach(b => {
+      b.addEventListener('click', async () => {
+        try {
+          await pickRemote(b.dataset.name, b.dataset.url, parseInt(b.dataset.off, 10), true);
+        } catch (e) { log('Download: ' + e.message, 'error'); }
+      });
+    });
+  } catch (e) {
+    log('Zieldateien: ' + e.message, 'error');
+  }
+}
+$('#btn-mt-info').addEventListener('click', loadMtTarget);
+
+$('#fw-tabs').querySelectorAll('button').forEach(b => {
+  b.addEventListener('click', () => {
+    $('#fw-tabs').querySelectorAll('button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    ['local', 'meshcore', 'meshtastic', 'uf2'].forEach(t => $('#tab-' + t).style.display = (t === b.dataset.tab) ? '' : 'none');
+  });
+});
+
+// ---------------------------------------------------------------- Flashen
+
+async function connect() {
+  if (!('serial' in navigator)) throw new Error('Web Serial wird von diesem Browser nicht unterstuetzt (Chrome/Edge noetig)');
+  if (!window.isSecureContext) throw new Error('Web Serial braucht einen sicheren Kontext - bitte https:// oder http://localhost verwenden');
+
+  log('Port wird angefragt ...');
+  const port = await navigator.serial.requestPort();
+  transport = new Transport(port, true);
+  const terminal = { clean() { }, writeLine(m) { log(m); }, write(m) { log(m); } };
+  esploader = new ESPLoader({
+    transport, baudrate: 115200, romBaudrate: 115200, terminal, enableTracing: false
+  });
+  esploader.hr = new HardReset(transport);
+  log('ROM-Handshake ...');
+  await esploader.main();
+  return esploader.chip.CHIP_NAME;
+}
+
+$('#btn-detect').addEventListener('click', async () => {
+  try {
+    const chip = await connect();
+    log('Chip erkannt: ' + chip, 'ok');
+  } catch (e) { log('Fehler: ' + e.message, 'error'); }
+});
+
+$('#btn-flash').addEventListener('click', async () => {
+  if (!selected) { log('Keine Firmware gewaehlt', 'warn'); return; }
+  const btn = $('#btn-flash');
+  btn.disabled = true;
+  $('#bar').style.width = '0%';
+  try {
+    const chip = await connect();
+    log('Chip: ' + chip, 'ok');
+    if ($('#chk-erase').checked) selected.erase = true;
+    const offset = offsetState();
+    selected.offset = offset;
+
+    log(`schreibe ${selected.name} @ 0x${offset.toString(16)} (${fmtBytes(selected.data.length)}) ...`);
+    await esploader.writeFlash({
+      fileArray: [{ data: selected.data, address: offset }],
+      flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep',
+      eraseAll: selected.erase, compress: true,
+      reportProgress: (idx, written, total) => {
+        $('#bar').style.width = (total ? Math.round((written / total) * 100) : 0) + '%';
+      }
+    });
+    log('Schreiben fertig - Geraet wird neugestartet ...', 'ok');
+    try {
+      await transport.setRTS(true);
+      await new Promise(r => setTimeout(r, 120));
+      await transport.setRTS(false);
+    } catch { }
+    try { await transport.disconnect(); } catch { }
+  } catch (e) {
+    log('Flash-Fehler: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

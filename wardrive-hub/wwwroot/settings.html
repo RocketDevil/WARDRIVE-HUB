@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Einstellungen &middot; PURE UPLOADER HUB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/hub.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo"></div>
+    <div class="brand">
+      <h1>EINSTELLUNGEN</h1>
+      <div class="sub">Ordner &middot; Credentials &middot; Ziele</div>
+    </div>
+    <nav class="tabs">
+      <a href="index.html">Dashboard</a>
+      <a href="upload.html">Uploader</a>
+      <a href="map.html">Karte</a>
+      <a href="zellen.html">Zellen</a>
+      <a href="settings.html">Einstellungen</a>
+    </nav>
+    <div id="langbar"></div>
+  </header>
+
+  <div class="grid">
+    <div class="card col-6">
+      <h2>CSV-Ordner</h2>
+      <div class="field">
+        <label class="lbl">Ordner, aus denen die CSVs gelesen werden (einer pro Zeile)</label>
+        <textarea id="folders" spellcheck="false"
+placeholder="J:\PURE WARDRIVER\Wigle CVS SAFES"></textarea>
+        <div class="help">Alle <code>*.csv</code> / <code>*.wiglecsv</code> in diesen Ordnern (inkl. Unterordner) werden eingelesen.</div>
+      </div>
+      <div class="field">
+        <label class="chk"><input type="checkbox" id="opt-delete-import"> Original-CSV direkt nach dem Import loeschen</label>
+        <div class="help">Die App behält Rohdaten, Punkte und die kanonische Wigle-1.6-Datei - die Strecke bleibt auf der Karte.</div>
+      </div>
+      <div class="field">
+        <label class="chk"><input type="checkbox" id="opt-auto"> Beim Start automatisch importieren</label>
+      </div>
+      <div class="field">
+        <label class="chk"><input type="checkbox" id="opt-delete-upload"> Original-CSV nach erfolgreichem Upload loeschen</label>
+      </div>
+      <div class="field">
+        <label class="chk"><input type="checkbox" id="opt-convert"> Konvertierung im Hintergrund erlauben</label>
+        <div class="help">Der Background-Converter schreibt ziel-spezifische Dateien in <code>data\converted</code> und nutzt sie beim naechsten Upload erneut.</div>
+      </div>
+    </div>
+
+    <div class="card col-6">
+      <h2>Karte</h2>
+      <div class="field">
+        <label class="lbl">Grundkarte</label>
+        <select id="map-base">
+          <option value="esri-dark">Esri Dark Gray Canvas (Standard)</option>
+          <option value="ofm">Vektor (OpenFreeMap, dunkel)</option>
+          <option value="osm">OpenStreetMap</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="lbl">Punkte fuer die Heatmap (max.)</label>
+        <input type="number" id="map-limit" min="1000" max="1000000" step="1000">
+      </div>
+      <div class="field">
+        <label class="chk"><input type="checkbox" id="map-heat"> Heatmap anzeigen</label>
+      </div>
+      <div class="field">
+        <label class="chk"><input type="checkbox" id="map-points"> Einzelne Netz-Punkte anzeigen</label>
+      </div>
+      <div class="sep"></div>
+      <div class="kv2">
+        <span class="k">Speicherort der Einstellungen</span><span class="v small" id="cfg-path">data\config.json</span>
+        <span class="k">Credentials</span><span class="v small">bleiben lokal, werden nie an den Browser zurueckgegeben</span>
+      </div>
+    </div>
+
+    <div class="card col-12">
+      <h2>Upload-Ziele</h2>
+      <div class="targets" id="targets"></div>
+    </div>
+
+    <div class="card col-6">
+      <h2>ADS-B-Quelle</h2>
+      <div class="field">
+        <label class="lbl">Quelle</label>
+        <select id="adsb-source">
+          <option value="url">URL (dump1090 / readsb / tar1090)</option>
+          <option value="file">Datei (aircraft.json, .log, .sbs)</option>
+          <option value="serial">Serielle Konsole (Mayhem / PortaPack)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="lbl">URL</label>
+        <input type="text" id="adsb-url" placeholder="http://localhost:8080/data/aircraft.json">
+        <div class="help">readsb/tar1090 liefern <code>{ "now": …, "aircraft": [ … ] }</code> - auch <code>{"ac":[…]}</code> wird gelesen.</div>
+      </div>
+      <div class="field">
+        <label class="lbl">Datei</label>
+        <input type="text" id="adsb-file" placeholder="C:\Pfad\aircraft.json">
+      </div>
+      <div class="field">
+        <label class="lbl">COM-Port</label>
+        <select id="adsb-port"></select>
+        <div class="help">Mayhem-Konsole eines PortaPack (VID 1D50). Baud 115200.</div>
+      </div>
+      <div class="field">
+        <label class="lbl">Baud</label>
+        <input type="number" id="adsb-baud" value="115200">
+      </div>
+      <div class="field">
+        <label class="lbl">Empfaengerposition (optional, als Referenz fuer den Ausreisserfilter)</label>
+        <div class="row">
+          <input type="text" id="adsb-lat" placeholder="Breite" style="flex:1">
+          <input type="text" id="adsb-lon" placeholder="Laenge" style="flex:1">
+        </div>
+      </div>
+    </div>
+
+    <div class="card col-6">
+      <h2>Mesh-Quelle</h2>
+      <div class="field">
+        <label class="lbl">Quelle</label>
+        <select id="mesh-source">
+          <option value="file">Datei (JSON mit Kontakten/Node-Infos)</option>
+          <option value="url">URL (Geräte-Webserver, map.meshcore.io)</option>
+          <option value="serial">Serielle Konsole</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="lbl">URL</label>
+        <input type="text" id="mesh-url" placeholder="http://192.168.1.50/json/nodes">
+        <div class="help">Meshtastic-Webserver: <code>/json/nodes</code> - MeshCore: Kontaktliste als JSON.</div>
+      </div>
+      <div class="field">
+        <label class="lbl">Datei</label>
+        <input type="text" id="mesh-file" placeholder="C:\Pfad\contacts.json">
+      </div>
+      <div class="field">
+        <label class="lbl">COM-Port</label>
+        <select id="mesh-port"></select>
+        <div class="help">MeshCore/Meshtastic USB-Konsole. Baud 115200.</div>
+      </div>
+      <div class="field">
+        <label class="lbl">Baud</label>
+        <input type="number" id="mesh-baud" value="115200">
+      </div>
+      <div class="field">
+        <label class="lbl">Protokoll</label>
+        <select id="mesh-protocol">
+          <option value="auto">automatisch</option>
+          <option value="meshcore">MeshCore</option>
+          <option value="meshtastic">Meshtastic</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card col-12">
+      <h2>Selbsttest <span class="hint"><button class="btn ghost sm" id="btn-selftest">ADS-B-Parity laufen lassen</button></span></h2>
+      <p class="muted small">
+        Vergleicht den eingebauten ADS-B-Parser mit den Testvektoren von
+        <a class="actlink" href="https://github.com/Yggdrasil-AI-labs/adsb-to-wdgwars" target="_blank" rel="noopener">Muninn</a>
+        (dump1090, NDJSON, SBS, VRS, Stratux, Mayhem, tar1090) - Feld fuer Feld.
+      </p>
+      <div id="selftest-out" class="console" style="margin-top:10px">noch nicht gelaufen</div>
+    </div>
+
+    <div class="card col-12">
+      <h2>Erkannte COM-Ports <span class="hint"><button class="btn ghost sm" id="btn-ports">Neu scannen</button></span></h2>
+      <table id="ports">
+        <thead><tr><th>Port</th><th>Geraet</th><th>Chip</th><th>VID:PID</th><th>Verwendung</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="muted small" style="margin-top:8px">
+        Es werden CP210x, CH340/CH9102, FTDI, Espressif-nativ, Nordic nRF52, RP2040 und Mayhem erkannt.
+      </div>
+    </div>
+
+    <div class="card col-12">
+      <h2>Version &amp; Updates <span class="hint" id="ver-hint">-</span></h2>
+      <div class="form2">
+        <div class="field">
+          <label class="lbl">Installierte Version</label>
+          <input type="text" id="ver-current" readonly>
+          <div class="help" id="ver-data"></div>
+        </div>
+        <div class="field">
+          <label class="lbl">Update-URL (Versionsdatei)</label>
+          <input type="text" id="ver-url" placeholder="https://raw.githubusercontent.com/USER/REPO/main/version.json">
+          <div class="help">
+            Die Datei muss so aussehen:
+            <code>{ "version": "1.2.0", "url": "https://.../WardriveHub-1.2.0.zip", "notes": "..." }</code>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn sm" id="btn-ver-check">Nach Update suchen</button>
+        <span class="muted small" id="ver-state"></span>
+      </div>
+      <div class="sep"></div>
+      <h2>Speicherort</h2>
+      <p class="muted small">
+        Die Laufzeitdaten (Credentials, Tracks, Budget) liegen in %APPDATA%\WardriveHub\ - also ausserhalb des Programmordners. Ein Update ersetzt nur die Programmdateien, deine Daten bleiben erhalten. Fuer einen USB-Stick: lege neben der Exe die Datei portable.dat an, dann liegen die Daten in data\ daneben.
+      </p>
+    </div>
+
+    <div class="card col-12">
+      <div class="row">
+        <button class="btn" id="btn-save">Speichern</button>
+        <button class="btn ghost" id="btn-reload">Neu laden</button>
+        <span class="muted small" id="save-hint"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/i18n.js"></script>
+<script src="js/hub.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+setupLangSwitch('langbar');
+let targets = [];
+const clearList = new Set();
+
+function optionField(targetId, key, value) {
+  const labels = {
+    maxFileMb: 'Max. Dateigroesse (MB) - Dienstlimit 10',
+    maxRows: 'Max. Zeilen je Datei - Dienstlimit 200000',
+    dayBudgetMb: 'Tagesbudget (MB) - Dienstlimit 256',
+    mode: 'Modus',
+    donate: 'Nutzung erlauben'
+  };
+  if (key === 'mode') {
+    return `<select data-opt="${targetId}.${key}">
+      <option value="csv" ${value === 'json' ? '' : 'selected'}>CSV (roh, wie dein Skript)</option>
+      <option value="json" ${value === 'json' ? 'selected' : ''}>JSON (Envelope)</option>
+    </select>`;
+  }
+  if (key === 'donate') {
+    return `<select data-opt="${targetId}.${key}">
+      <option value="false" ${value === 'true' ? '' : 'selected'}>nein</option>
+      <option value="true" ${value === 'true' ? 'selected' : ''}>ja (kommerzielle Nutzung erlauben)</option>
+    </select>`;
+  }
+  return `<input type="text" data-opt="${targetId}.${key}" value="${esc(value || '')}" placeholder="${esc(labels[key] || '')}">`;
+}
+
+async function loadPorts(adsbPort, meshPort) {
+  let data;
+  try { data = await api('/api/ports'); } catch { return; }
+
+  const opts = (sel) => {
+    const box = $(sel);
+    box.innerHTML = '<option value="">(keiner)</option>' +
+      (data.ports || []).map(p =>
+        `<option value="${esc(p.port)}">${esc(p.port)} - ${esc(p.chip || p.name || '')}</option>`).join('');
+  };
+  opts('#adsb-port'); opts('#mesh-port');
+  if (adsbPort) $('#adsb-port').value = adsbPort;
+  if (meshPort) $('#mesh-port').value = meshPort;
+
+  const tb = document.querySelector('#ports tbody');
+  tb.innerHTML = (data.ports || []).length ? data.ports.map(p => `<tr>
+      <td><b>${esc(p.port)}</b></td>
+      <td>${esc(p.name || '-')}</td>
+      <td>${esc(p.chip || '-')}</td>
+      <td class="small muted">${esc(p.vid || '?')}:${esc(p.pid || '?')}</td>
+      <td>${p.meshCandidate ? '<span class="tag ok">Mesh</span>' : ''}${p.adsbCandidate ? '<span class="tag info">ADS-B</span>' : ''}</td>
+    </tr>`).join('') : '<tr><td colspan="5" class="muted">Keine seriellen Ports gefunden.</td></tr>';
+}
+
+$('#btn-ports').addEventListener('click', () => loadPorts($('#adsb-port').value, $('#mesh-port').value));
+
+$('#btn-selftest').addEventListener('click', async () => {
+  const out = $('#selftest-out');
+  out.textContent = 'laeuft ...';
+  try {
+    const r = await api('/api/selftest/adsb');
+    out.innerHTML = `<div class="${r.failed ? 'error' : 'ok'}">${r.passed} von ${r.total} Fixtures bestanden</div>` +
+      r.results.map(x => `<div><span class="${x.ok ? 'ok' : 'error'}">${x.ok ? 'OK  ' : 'FEHL'}</span> ` +
+        `${esc(x.name)} - ${x.got} statt ${x.expected} Datensaetze` +
+        (x.mismatches && x.mismatches.length ? `<br>&nbsp;&nbsp;${esc(x.mismatches.join('; '))}` : '') + '</div>').join('');
+  } catch (e) {
+    out.innerHTML = `<div class="error">${esc(e.message)}</div>`;
+  }
+});
+
+async function load() {
+  const [s, list] = await Promise.all([api('/api/settings'), api('/api/targets')]);
+  targets = list;
+
+  $('#folders').value = (s.csvFolders || []).join('\n');
+  $('#opt-delete-import').checked = !!s.deleteCsvAfterImport;
+  $('#opt-auto').checked = !!s.autoImportOnStart;
+  $('#opt-delete-upload').checked = !!s.deleteCsvAfterUpload;
+  $('#opt-convert').checked = !!s.convertInBackground;
+  $('#map-base').value = (s.map && s.map.basemap) || 'esri-dark';
+  $('#map-limit').value = (s.map && s.map.pointLimit) || 80000;
+  $('#map-heat').checked = !s.map || s.map.showHeatmap !== false;
+  $('#map-points').checked = !!(s.map && s.map.showPoints);
+
+  const ad = s.adsb || {};
+  $('#adsb-source').value = ad.source || 'url';
+  $('#adsb-url').value = ad.url || 'http://localhost:8080/data/aircraft.json';
+  $('#adsb-file').value = ad.file || '';
+  $('#adsb-baud').value = ad.baud || 115200;
+  $('#adsb-lat').value = ad.homeLat ?? '';
+  $('#adsb-lon').value = ad.homeLon ?? '';
+
+  const me = s.mesh || {};
+  $('#mesh-source').value = me.source || 'file';
+  $('#mesh-url').value = me.url || '';
+  $('#mesh-file').value = me.file || '';
+  $('#mesh-baud').value = me.baud || 115200;
+  $('#mesh-protocol').value = me.protocol || 'auto';
+
+  await loadPorts(ad.port || '', me.port || '');
+  await loadVersion();
+  
+  $('#targets').innerHTML = targets.map(t => {
+    const saved = (s.targets && s.targets[t.id]) || { enabled: t.enabled, options: {}, values: {} };
+    const creds = t.credentials.map(c => `<div class="field">
+        <label class="lbl">${esc(c.label)} ${c.hasValue ? '<span class="tag ok">gespeichert</span>' : ''}</label>
+        <input type="${c.secret ? 'password' : 'text'}" data-cred="${t.scope}.${c.key}"
+               placeholder="${c.secret && c.hasValue ? 'hinterlegt - zum Aendern neu eingeben' : esc(c.placeholder || '')}"
+               autocomplete="off">
+        ${c.help ? `<div class="help">${esc(c.help)}${c.link ? ` <a class="actlink" href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.linkLabel || c.link)}</a>` : ''}</div>` : ''}
+      </div>`).join('');
+
+      const opts = t.options.map(ot => {
+        const key = ot.key;
+        const val = (saved.options && saved.options[key] !== undefined) ? saved.options[key] : ot.value;
+        const lbl = key === 'maxFileMb' ? 'Max. Dateigroesse (MB)'
+          : key === 'maxRows' ? 'Max. Zeilen je Datei'
+          : key === 'dayBudgetMb' ? 'Tagesbudget (MB)' : key;
+        return `<div class="field">
+          <label class="lbl">${esc(lbl)}</label>
+          ${optionField(t.scope, key, val)}
+        </div>`;
+      }).join('');
+
+    return `<div class="tcard ${t.unavailable ? 'dead' : ''}">
+      <div class="tn">
+        <label class="chk"><input type="checkbox" data-en="${t.id}" ${saved.enabled !== false ? 'checked' : ''}></label>
+        <b><a class="tlink" href="${esc(t.homepage)}" target="_blank" rel="noopener">${esc(t.name)}</a></b>
+        <span class="tag">${esc(t.tag)}</span>
+        ${t.acceptsWigle16 ? '<span class="tag info">Wigle 1.6</span>' : `<span class="tag mag">${esc(t.format)}</span>`}
+        ${t.noAuth ? '<span class="tag ok">ohne Konto</span>' : ''}
+      </div>
+      <div class="td">${esc(t.description)}</div>
+      ${creds}
+      ${opts}
+      <div class="row">
+        <button class="btn ghost sm" data-test="${t.id}">Testen</button>
+        <button class="btn ghost sm" data-doc="${esc(t.docsUrl)}">Doku</button>
+        <span class="small" data-tres="${t.id}"></span>
+      </div>
+    </div>`;
+  }).join('');
+
+  $('#targets').querySelectorAll('[data-test]').forEach(b => {
+    b.addEventListener('click', async () => {
+      const id = b.dataset.test;
+      const out = document.querySelector(`[data-tres="${id}"]`);
+      b.disabled = true;
+      out.innerHTML = '<span class="muted">teste ...</span>';
+      try {
+        const r = await api('/api/settings/test', { method: 'POST', body: JSON.stringify({ targetId: id }) });
+        out.innerHTML = `<span class="tag ${r.ok ? 'ok' : 'bad'}">${esc(r.message)}</span>`;
+      } catch (e) {
+        out.innerHTML = `<span class="tag bad">${esc(e.message)}</span>`;
+      } finally { b.disabled = false; }
+    });
+  });
+
+  $('#targets').querySelectorAll('[data-doc]').forEach(b => {
+    b.addEventListener('click', () => window.open(b.dataset.doc, '_blank'));
+  });
+
+  applyI18n(document);
+}
+
+
+applyI18n(document);
+async function loadVersion() {
+  try {
+    const v = await api('/api/version');
+    $('#ver-current').value = v.current;
+    $('#ver-data').textContent = t('Daten:') + ' ' + v.dataPath + (v.portable ? ' ' + t('(portabel)') : '');
+    if (!$('#ver-url').value) $('#ver-url').value = v.updateUrl || '';
+  } catch (e) { }
+}
+
+$('#btn-ver-check').addEventListener('click', async () => {
+  const btn = $('#btn-ver-check');
+  btn.disabled = true; btn.textContent = t('pruefe ...');
+  try {
+    const r = await api('/api/update/check?force=true');
+    const state = $('#ver-state');
+    if (r.error) {
+      state.innerHTML = `<span class="tag bad">${esc(r.error)}</span>`;
+    } else if (r.available) {
+      state.innerHTML = `<span class="tag warn">${esc(r.latest)} ${esc(t('verfuegbar'))}</span> ` +
+        (r.url ? `<a class="actlink" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(t('manuell'))}</a>` : '');
+    } else {
+      state.innerHTML = `<span class="tag ok">${esc(t('aktuell'))}</span>`;
+    }
+  } catch (e) {
+    $('#ver-state').innerHTML = `<span class="tag bad">${esc(e.message)}</span>`;
+  } finally {
+    btn.disabled = false; btn.textContent = t('Nach Update suchen');
+  }
+});
+
+$('#btn-save').addEventListener('click', async () => {
+  const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+  const payload = {
+    csvFolders: $('#folders').value.split('\n').map(s => s.trim()).filter(Boolean),
+    deleteCsvAfterImport: $('#opt-delete-import').checked,
+    autoImportOnStart: $('#opt-auto').checked,
+    deleteCsvAfterUpload: $('#opt-delete-upload').checked,
+    convertInBackground: $('#opt-convert').checked,
+    updateUrl: $('#ver-url').value.trim(),
+    map: {
+      basemap: $('#map-base').value,
+      pointLimit: parseInt($('#map-limit').value || '80000', 10),
+      showHeatmap: $('#map-heat').checked,
+      showPoints: $('#map-points').checked
+    },
+    adsb: {
+      source: $('#adsb-source').value,
+      url: $('#adsb-url').value.trim(),
+      file: $('#adsb-file').value.trim(),
+      port: $('#adsb-port').value,
+      baud: parseInt($('#adsb-baud').value || '115200', 10),
+      homeLat: num($('#adsb-lat').value),
+      homeLon: num($('#adsb-lon').value)
+    },
+    mesh: {
+      source: $('#mesh-source').value,
+      url: $('#mesh-url').value.trim(),
+      file: $('#mesh-file').value.trim(),
+      port: $('#mesh-port').value,
+      baud: parseInt($('#mesh-baud').value || '115200', 10),
+      protocol: $('#mesh-protocol').value
+    },
+    targets: {},
+    clear: [...clearList]
+  };
+
+  document.querySelectorAll('[data-en]').forEach(cb => {
+    const id = cb.dataset.en;
+    payload.targets[id] = payload.targets[id] || { enabled: true, options: {}, values: {} };
+    payload.targets[id].enabled = cb.checked;
+  });
+  document.querySelectorAll('[data-opt]').forEach(inp => {
+    const [scope, key] = inp.dataset.opt.split('.');
+    payload.targets[scope] = payload.targets[scope] || { enabled: true, options: {}, values: {} };
+    payload.targets[scope].options[key] = inp.value;
+  });
+  document.querySelectorAll('[data-cred]').forEach(inp => {
+    const [scope, key] = inp.dataset.cred.split('.');
+    if (!inp.value) return;
+    payload.targets[scope] = payload.targets[scope] || { enabled: true, options: {}, values: {} };
+    payload.targets[scope].values[key] = inp.value;
+  });
+
+  try {
+    await api('/api/settings', { method: 'PUT', body: JSON.stringify(payload) });
+    clearList.clear();
+    toast('Einstellungen gespeichert', 'ok');
+    $('#save-hint').textContent = 'gespeichert ' + fmtTime(new Date());
+    load();
+  } catch (e) {
+    toast('Speichern fehlgeschlagen: ' + e.message, 'bad');
+  }
+});
+
+$('#btn-reload').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>
