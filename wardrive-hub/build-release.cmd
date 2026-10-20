@@ -61,11 +61,11 @@ if not exist "release\WardriveHub-%VER%.zip" (
 )
 
 REM --- version.json (Update-Check) ----------------------------
-echo {"version":"%VER%","url":"%ZIPURL%","notes":"Wardrive Hub %VER%"}> "release\version.json"
+echo {"version":"%VER%","url":"%ZIPURL%","notes":"Wardrive Hub %VER% (Release v%VER%)"}> "release\version.json"
 
 REM --- Flasher (GitHub Pages) ---------------------------------
 if exist "..\wardrive-flasher\" (
-  echo {"version":"%VER%","url":"%ZIPURL%","notes":"Wardrive Hub %VER%"}> "..\wardrive-flasher\version.json"
+  echo {"version":"%VER%","url":"%ZIPURL%","notes":"Wardrive Hub %VER% (Release v%VER%)"}> "..\wardrive-flasher\version.json"
   echo   Flasher-version.json aktualisiert.
 )
 
