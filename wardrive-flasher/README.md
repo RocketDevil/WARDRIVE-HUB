@@ -15,6 +15,8 @@ verlassen.
 * **UF2** - Hinweis fuer nRF52/RP2040 (dort muss die `.uf2` auf das
   Board-Laufwerk gezogen werden) plus Links zu den offiziellen Flashern
 * Chip-Erkennung, Fortschrittsbalken, Log
+* **Sprache DE/EN** - der Umschalter oben rechts; Standard folgt der
+  Systemsprache des Browsers, `?lang=de` / `?lang=en` erzwingt eine Sprache
 
 ## Datei-Offsets
 

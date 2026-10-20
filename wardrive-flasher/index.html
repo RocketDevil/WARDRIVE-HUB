@@ -27,6 +27,13 @@
             border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; display: inline-block; }
   .hubver b { color: var(--cyan); }
   .hubver a { color: var(--cyan); text-decoration: none; border-bottom: 1px solid rgba(0,229,255,.35); }
+  .topright { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .langbar { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line);
+             border-radius: 8px; background: rgba(0,229,255,.04); }
+  .langbar button { padding: 6px 11px; border: 1px solid transparent; border-radius: 6px; background: transparent;
+                    color: var(--muted); cursor: pointer; font-family: var(--display); font-size: 10px;
+                    font-weight: 700; letter-spacing: 1px; transition: .15s; }
+  .langbar button.active { color: var(--cyan); border-color: var(--cyan); background: rgba(0,229,255,.1); }
 </style>
 </head>
 <body>
@@ -35,9 +42,12 @@
     <div class="logo"></div>
     <div class="brand">
       <h1>PURE FLASHER</h1>
-      <div class="sub">MeshCore &middot; Meshtastic &middot; ESP32 &middot; im Browser</div>
+      <div class="sub" data-i18n-html="subtitle">MeshCore &middot; Meshtastic &middot; ESP32 &middot; im Browser</div>
     </div>
-    <div class="hubver" id="hubver">Hub-Version: <b>-</b></div>
+    <div class="topright">
+      <div class="hubver" id="hubver">Hub-Version: <b>-</b></div>
+      <div id="langbar"></div>
+    </div>
   </header>
 
   <div class="grid">
@@ -65,7 +75,7 @@
           <label class="chk"><input type="checkbox" id="chk-erase"> Flash vorher loeschen</label>
           <label class="chk"><input type="checkbox" id="chk-auto" checked> Offset automatisch waehlen</label>
         </div>
-        <div class="muted small" style="margin-top:6px">
+        <div class="muted small" style="margin-top:6px" data-i18n-html="offset-note">
           <code>0x0</code> = zusammengebaute Images (Bootloader+Partitions+App) &middot;
           <code>0x10000</code> = reine App-Binary &middot; freie Eingabe moeglich.
         </div>
@@ -109,7 +119,7 @@
       </div>
 
       <div id="tab-uf2" style="display:none">
-        <p class="muted small">
+        <p class="muted small" data-i18n-html="uf2-hinweis">
           nRF52 (T-Echo, RAK, ThinkNode, Station) und RP2040 (PicoW) werden per <b>UF2</b> geflasht:
           Board in DFU-/BOOT-Modus starten, das Laufwerk erscheint, <b>.uf2 auf das Laufwerk ziehen</b>.
           Web Serial kann kein UF2 - dafuer die offiziellen Flashers:
@@ -133,7 +143,7 @@
       <div class="sep"></div>
       <div class="console" id="log" style="max-height:320px"></div>
       <div class="sep"></div>
-      <p class="muted small">
+      <p class="muted small" data-i18n-html="webserial-hinweis">
         Laeuft komplett im Browser ueber <b>Web Serial</b> - keine Installation, keine Daten verlassen den Rechner.
         Benoetigt Chrome/Edge und eine sichere Kontext-Adresse (<code>https://</code> oder <code>http://localhost</code>).
         Fuer CP210x/CH340 muss der Windows-Treiber installiert sein.
@@ -147,11 +157,15 @@
   </div>
 </div>
 
+<script src="i18n.js"></script>
 <script type="module">
 import { ESPLoader, Transport, HardReset } from './lib/esptool-js.bundle.js';
 
 const $ = s => document.querySelector(s);
 let selected = null, esploader = null, transport = null;
+
+setupLangSwitch('langbar');
+applyI18n(document);
 
 // ------------------------------------------------------- Alternative Flasher
 
@@ -178,8 +192,9 @@ document.getElementById('alt-flasher').innerHTML = ALT_FLASHER.map(f => `<div cl
     <span class="tag">${f.tag}</span></div>
   <div class="td">${f.desc}</div>
   <div class="tf"><span class="badge">${f.by}</span>
-    <a class="btn ghost sm" href="${f.url}" target="_blank" rel="noopener">oeffnen</a></div>
+    <a class="btn ghost sm" href="${f.url}" target="_blank" rel="noopener">${t('oeffnen')}</a></div>
 </div>`).join('');
+applyI18n(document);
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -193,8 +208,9 @@ function fmtBytes(n) {
 function log(text, cls = 'info') {
   const box = $('#log');
   const div = document.createElement('div');
-  const t = new Date().toLocaleTimeString('de-DE', { hour12: false });
-  div.innerHTML = `<span class="t">${t}</span><span class="${cls}">${esc(text)}</span>`;
+  const loc = currentLang() === 'en' ? 'en-GB' : 'de-DE';
+  const ts = new Date().toLocaleTimeString(loc, { hour12: false });
+  div.innerHTML = `<span class="t">${ts}</span><span class="${cls}">${esc(text)}</span>`;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
 }
@@ -241,7 +257,7 @@ function offsetState() {
 
 async function pickFile(file) {
   if (file.name.toLowerCase().endsWith('.uf2')) {
-    log('UF2-Dateien koennen nicht ueber Web Serial geflasht werden - auf das Board-Laufwerk ziehen.', 'warn');
+    log(t('UF2-Dateien koennen nicht ueber Web Serial geflasht werden - auf das Board-Laufwerk ziehen.'), 'warn');
     return;
   }
   const buf = new Uint8Array(await file.arrayBuffer());
@@ -249,18 +265,18 @@ async function pickFile(file) {
   selected = { name: file.name, data: buf, offset: merged ? 0 : 0x10000, erase: merged };
   if ($('#chk-auto').checked) setOffset(selected.offset);
   $('#fw-state').textContent = `${file.name} (${fmtBytes(buf.length)}) - Offset 0x${offsetState().toString(16)}`;
-  log(`Firmware gewaehlt: ${file.name}, ${fmtBytes(buf.length)}`);
+  log(t('Firmware gewaehlt: ') + file.name + ', ' + fmtBytes(buf.length));
 }
 
 async function pickRemote(name, url, offset, erase) {
-  log('lade ' + url + ' ...');
+  log(t('lade ') + url + ' ...');
   const resp = await fetch(url);
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
   const buf = new Uint8Array(await resp.arrayBuffer());
   selected = { name, data: buf, offset, erase: !!erase };
   if ($('#chk-auto').checked) setOffset(selected.offset);
   $('#fw-state').textContent = `${name} (${fmtBytes(buf.length)}) - Offset 0x${offsetState().toString(16)}`;
-  log(`Firmware geladen: ${name}, ${fmtBytes(buf.length)}`);
+  log(t('Firmware geladen: ') + name + ', ' + fmtBytes(buf.length));
   return buf;
 }
 
@@ -276,27 +292,27 @@ $('#btn-mc-load').addEventListener('click', async () => {
   const role = $('#mc-role').value;
   const filter = ($('#mc-filter').value || '').toLowerCase();
   const note = $('#mc-note');
-  note.textContent = 'lade Releases ...';
+  note.textContent = t('lade Releases ...');
   try {
     const rel = await fetch('https://api.github.com/repos/meshcore-dev/MeshCore/releases?per_page=30',
       { headers: { 'Accept': 'application/vnd.github+json' } });
     if (!rel.ok) throw new Error('HTTP ' + rel.status);
     const list = await rel.json();
     const tag = list.find(r => r.tag_name && r.tag_name.toLowerCase().startsWith(role + '-'));
-    if (!tag) { note.textContent = 'kein Release fuer ' + role; return; }
+    if (!tag) { note.textContent = t('kein Release fuer ') + role; return; }
 
     const assets = tag.assets
       .filter(a => a.name.toLowerCase().endsWith('.bin') || a.name.toLowerCase().endsWith('.uf2'))
       .filter(a => !filter || a.name.toLowerCase().includes(filter))
       .slice(0, 300);
 
-    note.textContent = `${tag.tag_name} - ${assets.length} Treffer`;
+    note.textContent = tag.tag_name + ' - ' + assets.length + ' ' + t('Treffer');
     document.querySelector('#mc-list tbody').innerHTML = assets.map(a => `<tr>
         <td class="small">${esc(a.name)}</td>
         <td class="num small">${fmtBytes(a.size)}</td>
         <td>${a.name.toLowerCase().endsWith('.uf2')
               ? '<span class="tag warn">UF2</span>'
-              : `<button class="btn ghost sm" data-url="${esc(a.browser_download_url)}" data-name="${esc(a.name)}">waehlen</button>`}</td>
+              : `<button class="btn ghost sm" data-url="${esc(a.browser_download_url)}" data-name="${esc(a.name)}">${t('waehlen')}</button>`}</td>
       </tr>`).join('');
 
     document.querySelectorAll('#mc-list [data-url]').forEach(b => {
@@ -304,18 +320,18 @@ $('#btn-mc-load').addEventListener('click', async () => {
         try {
           const merged = /-merged\.bin$/i.test(b.dataset.name);
           await pickRemote(b.dataset.name, b.dataset.url, merged ? 0 : 0x10000, merged);
-        } catch (e) { log('Download: ' + e.message, 'error'); }
+        } catch (e) { log(t('Download: ') + e.message, 'error'); }
       });
     });
   } catch (e) {
-    note.textContent = 'Fehler: ' + e.message;
-    log('MeshCore-Releases: ' + e.message, 'error');
+    note.textContent = t('Fehler: ') + e.message;
+    log(t('MeshCore-Releases: ') + e.message, 'error');
   }
 });
 
 $('#btn-mt-load').addEventListener('click', async () => {
   const note = $('#mt-note');
-  note.textContent = 'lade Index ...';
+  note.textContent = t('lade Index ...');
   try {
     let version = null, targets = [];
     try {
@@ -333,8 +349,8 @@ $('#btn-mt-load').addEventListener('click', async () => {
     window.__mt = { version, targets };
     await loadMtTarget();
   } catch (e) {
-    note.textContent = 'Fehler: ' + e.message;
-    log('Meshtastic-Index: ' + e.message, 'error');
+    note.textContent = t('Fehler: ') + e.message;
+    log(t('Meshtastic-Index: ') + e.message, 'error');
   }
 });
 
@@ -357,7 +373,7 @@ async function loadMtTarget() {
           <td class="num small">${fmtBytes(f.bytes || 0)}</td>
           <td><span class="tag">${isUf2 ? 'UF2' : (isFactory ? 'factory' : (f.part_name || 'app'))}</span></td>
           <td>${isUf2 ? '<span class="tag warn">nur Datei</span>'
-              : `<button class="btn ghost sm" data-url="${esc(base + f.name)}" data-name="${esc(f.name)}" data-off="${offset}">waehlen</button>`}</td>
+              : `<button class="btn ghost sm" data-url="${esc(base + f.name)}" data-name="${esc(f.name)}" data-off="${offset}">${t('waehlen')}</button>`}</td>
         </tr>`;
     }).join('');
 
@@ -365,11 +381,11 @@ async function loadMtTarget() {
       b.addEventListener('click', async () => {
         try {
           await pickRemote(b.dataset.name, b.dataset.url, parseInt(b.dataset.off, 10), true);
-        } catch (e) { log('Download: ' + e.message, 'error'); }
+        } catch (e) { log(t('Download: ') + e.message, 'error'); }
       });
     });
   } catch (e) {
-    log('Zieldateien: ' + e.message, 'error');
+    log(t('Zieldateien: ') + e.message, 'error');
   }
 }
 $('#btn-mt-info').addEventListener('click', loadMtTarget);
@@ -385,10 +401,10 @@ $('#fw-tabs').querySelectorAll('button').forEach(b => {
 // ---------------------------------------------------------------- Flashen
 
 async function connect() {
-  if (!('serial' in navigator)) throw new Error('Web Serial wird von diesem Browser nicht unterstuetzt (Chrome/Edge noetig)');
-  if (!window.isSecureContext) throw new Error('Web Serial braucht einen sicheren Kontext - bitte https:// oder http://localhost verwenden');
+  if (!('serial' in navigator)) throw new Error(t('Web Serial wird von diesem Browser nicht unterstuetzt (Chrome/Edge noetig)'));
+  if (!window.isSecureContext) throw new Error(t('Web Serial braucht einen sicheren Kontext - bitte https:// oder http://localhost verwenden'));
 
-  log('Port wird angefragt ...');
+  log(t('Port wird angefragt ...'));
   const port = await navigator.serial.requestPort();
   transport = new Transport(port, true);
   const terminal = { clean() { }, writeLine(m) { log(m); }, write(m) { log(m); } };
@@ -396,7 +412,7 @@ async function connect() {
     transport, baudrate: 115200, romBaudrate: 115200, terminal, enableTracing: false
   });
   esploader.hr = new HardReset(transport);
-  log('ROM-Handshake ...');
+  log(t('ROM-Handshake ...'));
   await esploader.main();
   return esploader.chip.CHIP_NAME;
 }
@@ -404,12 +420,12 @@ async function connect() {
 $('#btn-detect').addEventListener('click', async () => {
   try {
     const chip = await connect();
-    log('Chip erkannt: ' + chip, 'ok');
-  } catch (e) { log('Fehler: ' + e.message, 'error'); }
+    log(t('Chip erkannt: ') + chip, 'ok');
+  } catch (e) { log(t('Fehler: ') + e.message, 'error'); }
 });
 
 $('#btn-flash').addEventListener('click', async () => {
-  if (!selected) { log('Keine Firmware gewaehlt', 'warn'); return; }
+  if (!selected) { log(t('Keine Firmware gewaehlt'), 'warn'); return; }
   const btn = $('#btn-flash');
   btn.disabled = true;
   $('#bar').style.width = '0%';
@@ -420,7 +436,7 @@ $('#btn-flash').addEventListener('click', async () => {
     const offset = offsetState();
     selected.offset = offset;
 
-    log(`schreibe ${selected.name} @ 0x${offset.toString(16)} (${fmtBytes(selected.data.length)}) ...`);
+    log(t('schreibe ') + selected.name + ' @ 0x' + offset.toString(16) + ' (' + fmtBytes(selected.data.length) + ') ...');
     await esploader.writeFlash({
       fileArray: [{ data: selected.data, address: offset }],
       flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep',
@@ -429,7 +445,7 @@ $('#btn-flash').addEventListener('click', async () => {
         $('#bar').style.width = (total ? Math.round((written / total) * 100) : 0) + '%';
       }
     });
-    log('Schreiben fertig - Geraet wird neugestartet ...', 'ok');
+    log(t('Schreiben fertig - Geraet wird neugestartet ...'), 'ok');
     try {
       await transport.setRTS(true);
       await new Promise(r => setTimeout(r, 120));
@@ -437,7 +453,7 @@ $('#btn-flash').addEventListener('click', async () => {
     } catch { }
     try { await transport.disconnect(); } catch { }
   } catch (e) {
-    log('Flash-Fehler: ' + e.message, 'error');
+    log(t('Flash-Fehler: ') + e.message, 'error');
   } finally {
     btn.disabled = false;
   }
