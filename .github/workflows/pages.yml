@@ -1,9 +1,9 @@
 name: Flasher auf GitHub Pages
 
-# Der Flasher (wardrive-flasher/) wird als statische Seite veroeffentlicht.
-# GitHub Pages kann bei "Deploy from a branch" nur / oder /docs - deshalb
-# der Weg ueber Actions. Bei jedem Push auf main mit Aenderungen im
-# Flasher-Ordner wird neu gebaut und ausgeliefert.
+# The flasher (wardrive-flasher/) is published as a static site.
+# GitHub Pages can only use / or /docs as folder for "deploy from a branch" -
+# hence the way via Actions. Every push to main that touches the flasher
+# folder rebuilds and publishes it.
 
 on:
   push:
