@@ -468,6 +468,7 @@ nimmt die Uploads serverseitig vor.
 | Ort | Inhalt |
 |-----|--------|
 | `%APPDATA%\WardriveHub\` | Credentials, Tracks, Budget, Credits - bleibt beim Update erhalten |
+| `WARDROVE_HUB_DATA` | Umgebungsvariable: damit liegt der Datenordner woanders, z.B. auf einem anderen Laufwerk |
 | `data\update\stage\` | zwischenzeitlich geladenes Update-ZIP |
 | Programmordner | nur Programmdateien - wird beim Update ersetzt |
 
