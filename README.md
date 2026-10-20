@@ -1,0 +1,117 @@
+<div align="center">
+
+# PURE UPLOADER HUB
+
+**Wardrive &middot; ADS-B &middot; Mesh/LoRa &middot; Upload &middot; ESP32 Flashing**
+
+[![Release](https://img.shields.io/github/v/release/RocketDevil/WARDRIVE-HUB?label=Release&color=00e5ff)](https://github.com/RocketDevil/WARDRIVE-HUB/releases/latest)
+[![Pages](https://img.shields.io/badge/Flasher-GitHub%20Pages-00e5ff)](https://rocketdevil.github.io/WARDRIVE-HUB/)
+[![License](https://img.shields.io/badge/License-MIT-ffb300)](LICENSE)
+
+A self-hosted dashboard for wardrivers: import your WiGLE CSVs, see them on the
+map, and push them to 14 upload services - plus a browser-based ESP32 flasher
+and a built-in update mechanism.
+
+</div>
+
+---
+
+## Screenshots
+
+| Dashboard | Map |
+|---|---|
+| ![Dashboard](images/hub-dashboard.png) | ![Map](images/hub-map.png) |
+
+| Uploader | Flasher |
+|---|---|
+| ![Uploader](images/hub-uploader.png) | ![Flasher](images/flasher.png) |
+
+---
+
+## Quick start
+
+**1. Download** the latest release (self-contained, no .NET required):
+<https://github.com/RocketDevil/WARDRIVE-HUB/releases/latest>
+
+**2. Run** it:
+
+```
+WardriveHub-1.0.3.zip -> entpacken -> run.cmd
+```
+
+The browser opens at <http://localhost:8787>.
+
+**3. Configure** the upload targets in *Settings*, then scan your CSV folder in
+the *Dashboard*. That is it - the originals can be deleted afterwards, the hub
+keeps an archive and the map keeps working.
+
+For access from your phone on the same network, use `run-lan.cmd` and open
+`http://<pc-ip>:8787`.
+
+---
+
+## What is in this repository
+
+| Folder | What it is |
+|---|---|
+| [`wardrive-hub/`](wardrive-hub/) | The hub itself - ASP.NET Core 8, no external packages. Import, map, uploader, settings, flasher page, cell helper for t0stbrot.net. |
+| [`wardrive-flasher/`](wardrive-flasher/) | The standalone flasher that is published to GitHub Pages. Flashes MeshCore, Meshtastic and any ESP32 via Web Serial - no Python, no esptool, nothing installed. |
+| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Publishes the flasher to GitHub Pages on every push. |
+
+Detailed documentation (German):
+
+* [Hub-Anleitung](wardrive-hub/README.md) - data formats, targets, limits, API
+* [Flasher-Anleitung](wardrive-flasher/README.md) - offsets, boot mode, boards
+
+---
+
+## Features
+
+**Data**
+* WiGLE 1.6 and Wigle 1.x CSVs, generic CSV, and the common variants
+* Archive per track: original bytes, canonical WiGLE 1.6, GPS points, networks
+* Map with heatmap, individual points, aircraft and mesh overlays, cell measurements
+* ADS-B parser compatible with the Muninn reference implementation (7/7 fixtures)
+* MeshCore / Meshtastic node parser, serial or file or URL
+
+**Upload**
+* 14 targets: WiGLE, WDGWars, Wardrift, OpenCellID, BeaconDB, THUGS(red),
+  WarDrivingMapper, wardriving.cc, OpenWardrive and more
+* Per-target format, credentials and options, credential test button
+* Multi-file upload, favorites, CSV merge, daily budget and credit tracking
+* Limits are enforced exactly like the services do: 9 MB per file, 180 000
+  rows, 240 MB per account and UTC day
+
+**Flasher**
+* MeshCore, Meshtastic and plain ESP32 binaries, correct offsets per file
+* Chip detection, progress bar, erase-before-flash option
+* Works in Chrome/Edge over Web Serial - the firmware never leaves the machine
+* DE/EN language switch, also on the GitHub Pages version
+
+**Updates**
+* The hub checks a `version.json` and shows an update banner on every page
+* *Install & restart* downloads the release, swaps the program files and
+  restarts - your credentials and tracks are never touched
+
+---
+
+## Why the hub is local
+
+The upload services (`api.wigle.net`, `wdgwars.pl`, `wardrift.net`,
+`api.beacondb.net`, `t0stbrot.net`) do not send `Access-Control-Allow-Origin`,
+so a pure browser uploader is blocked by CORS. The hub therefore runs on your
+own machine and performs the uploads server side. Only the flasher and the
+version file are hosted on GitHub Pages.
+
+## Where your data lives
+
+By default in `%APPDATA%\WardriveHub\`, or - if the environment variable
+`WARDROVE_HUB_DATA` is set - wherever you point it. Put a file named
+`portable.dat` next to the executable to keep everything next to the program
+(handy for a USB stick). An update only replaces the program files, never the
+data.
+
+## License
+
+MIT - see [LICENSE](LICENSE). Bundled third-party code keeps its own license:
+`esptool-js` (Apache-2.0), `esp-web-tools` (Apache-2.0).

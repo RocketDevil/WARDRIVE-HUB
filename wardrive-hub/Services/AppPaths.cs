@@ -77,6 +77,14 @@ public static class AppPaths
 
     private static string ResolveData()
     {
+        // Ausdruecklicher Datenpfad (z.B. auf einem anderen Laufwerk).
+        var forced = Environment.GetEnvironmentVariable("WARDROVE_HUB_DATA");
+        if (!string.IsNullOrWhiteSpace(forced))
+        {
+            try { Directory.CreateDirectory(forced); return forced; }
+            catch { }
+        }
+
         var local = Path.Combine(Root, "data");
 
         // Portable Modus (Datei neben der Exe)

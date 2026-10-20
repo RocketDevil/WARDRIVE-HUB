@@ -32,6 +32,7 @@ public sealed class TrackStore
         _settings = settings;
         AppPaths.EnsureAll();
         LoadIndex();
+        RepairIndex();
     }
 
     public IReadOnlyList<TrackInfo> All
@@ -452,12 +453,47 @@ public sealed class TrackStore
         if (magic.Length < 8) return Array.Empty<(double, double, long, int)>();
         br.ReadInt32();
         var count = br.ReadInt32();
+        if (count < 0) return Array.Empty<(double, double, long, int)>();
+
         var arr = new (double lat, double lon, long ts, int net)[count];
-        for (var i = 0; i < count; i++)
+        try
         {
-            arr[i] = (br.ReadSingle(), br.ReadSingle(), br.ReadInt64(), br.ReadInt32());
+            for (var i = 0; i < count; i++)
+            {
+                arr[i] = (br.ReadSingle(), br.ReadSingle(), br.ReadInt64(), br.ReadInt32());
+            }
+        }
+        catch (EndOfStreamException)
+        {
+            // Aeltere Punkt-Dateien hatten 16 Byte je Punkt (int-Zeitstempel).
+            // Dann lieber die vorhandenen Punkte lesen als gar keine.
+            var legacy = ReadPointsLegacy(path);
+            return legacy;
         }
         return arr;
+    }
+
+    /// <summary>Leser fuer das alte 16-Byte-Punktfomat (float,float,int,int).</summary>
+    private static (double lat, double lon, long ts, int net)[] ReadPointsLegacy(string path)
+    {
+        try
+        {
+            using var fs = File.OpenRead(path);
+            using var br = new BinaryReader(fs);
+            br.ReadBytes(8);
+            br.ReadInt32();
+            var count = br.ReadInt32();
+            var arr = new (double lat, double lon, long ts, int net)[count];
+            for (var i = 0; i < count; i++)
+            {
+                arr[i] = (br.ReadSingle(), br.ReadSingle(), br.ReadInt32(), br.ReadInt32());
+            }
+            return arr;
+        }
+        catch (Exception)
+        {
+            return Array.Empty<(double, double, long, int)>();
+        }
     }
 
     private static string DecodeText(byte[] bytes)
@@ -518,6 +554,137 @@ public sealed class TrackStore
         catch (Exception ex)
         {
             Console.Error.WriteLine("track index write failed: " + ex.Message);
+        }
+    }
+
+    // ------------------------------------------------------------- Reparatur
+
+    /// <summary>
+    /// Baut den Index aus vorhandenen Archiven neu auf, falls Eintraege fehlen.
+    ///
+    /// Das passiert, wenn der Index verloren geht (z.B. beim Umzug der Daten
+    /// nach %APPDATA%) oder wenn Archive aus einer aelteren Version stammen,
+    /// deren Dateinamen kein Hash-Suffix hatten. Ohne diesen Schritt waeren
+    /// die importierten Strecken unsichtbar, obwohl die Dateien da sind.
+    /// </summary>
+    private void RepairIndex()
+    {
+        try
+        {
+            if (!Directory.Exists(AppPaths.TracksDir)) return;
+
+            var rawFiles = Directory.EnumerateFiles(AppPaths.TracksDir, "*.raw.gz").ToList();
+            if (rawFiles.Count == 0) return;
+
+            var repaired = 0;
+            foreach (var rawFile in rawFiles)
+            {
+                var id = Path.GetFileName(rawFile);
+                id = id[..id.LastIndexOf(".raw.gz", StringComparison.OrdinalIgnoreCase)];
+
+                lock (_lock) { if (_tracks.Any(t => t.Id == id)) continue; }
+
+                // Nur vollstaendige Archive benutzen (roh + kanonisch + Punkte)
+                var canonical = Path.Combine(AppPaths.TracksDir, id + ".wigle16.gz");
+                var points = Path.Combine(AppPaths.TracksDir, id + ".pts.bin");
+                if (!File.Exists(canonical) || !File.Exists(points)) continue;
+
+                var info = RebuildFromArchive(id, rawFile, canonical, points);
+                if (info is null) continue;
+
+                lock (_lock) { _tracks.Add(info); }
+                repaired++;
+            }
+
+            if (repaired > 0)
+            {
+                SaveIndex();
+                Console.WriteLine($"track index repaired: {repaired} archive(s) recovered");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("track index repair failed: " + ex.Message);
+        }
+    }
+
+    private TrackInfo? RebuildFromArchive(string id, string rawFile, string canonical, string pointsFile)
+    {
+        try
+        {
+            var raw = ReadGz(rawFile);
+            var text = DecodeText(raw);
+            var parsed = CsvParser.Parse(text);
+            if (parsed.Observations.Count == 0) return null;
+
+            var nets = new List<NetInfo>();
+            var netIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var pts = new List<(double lat, double lon, long ts, int net)>();
+            var cellCount = 0;
+            DateTimeOffset? first = null, last = null;
+            double? minLat = null, minLon = null, maxLat = null, maxLon = null;
+
+            for (var i = 0; i < parsed.Observations.Count; i++)
+            {
+                var o = parsed.Observations[i];
+                if (o.IsCell) cellCount++;
+
+                var key = o.Mac + "|" + o.Ssid;
+                if (!netIndex.TryGetValue(key, out var ni))
+                {
+                    ni = nets.Count;
+                    netIndex[key] = ni;
+                    nets.Add(new NetInfo { Mac = o.Mac, Ssid = o.Ssid, Rssi = o.Rssi, Type = o.Type });
+                }
+
+                if (!o.HasGps) continue;
+                var ts = o.Time?.ToUnixTimeSeconds() ?? 0L;
+                pts.Add((o.Lat!.Value, o.Lon!.Value, ts, ni));
+                if (o.Time.HasValue)
+                {
+                    if (first is null || o.Time < first) first = o.Time;
+                    if (last is null || o.Time > last) last = o.Time;
+                }
+                minLat = minLat is null ? o.Lat : Math.Min(minLat.Value, o.Lat.Value);
+                maxLat = maxLat is null ? o.Lat : Math.Max(maxLat.Value, o.Lat.Value);
+                minLon = minLon is null ? o.Lon : Math.Min(minLon.Value, o.Lon.Value);
+                maxLon = maxLon is null ? o.Lon : Math.Max(maxLon.Value, o.Lon.Value);
+            }
+
+            var netFile = Path.Combine(AppPaths.TracksDir, id + ".net.gz");
+            WriteGz(netFile, JsonSerializer.SerializeToUtf8Bytes(nets, JsonOpts));
+
+            // Punkt- und kanonische Datei neu schreiben: Archive aus aelteren
+            // Versionen hatten ein anderes Format und waeren sonst unlesbar.
+            WritePoints(pointsFile, pts);
+            WriteGz(canonical, Encoding.UTF8.GetBytes(PayloadWriter.WriteWigle16(parsed.Observations)));
+
+            return new TrackInfo
+            {
+                Id = id,
+                Name = id,
+                SourcePath = "",
+                SourceFile = "",
+                SourceBytes = raw.LongLength,
+                ImportedAt = File.GetLastWriteTimeUtc(rawFile),
+                FirstSeen = first,
+                LastSeen = last,
+                PointCount = pts.Count,
+                RowCount = parsed.Observations.Count,
+                CellCount = cellCount,
+                Format = parsed.Format.ToString().ToLowerInvariant(),
+                MinLat = minLat, MinLon = minLon, MaxLat = maxLat, MaxLon = maxLon,
+                SourceStillExists = false,
+                RawFile = id + ".raw.gz",
+                CanonicalFile = id + ".wigle16.gz",
+                PointsFile = id + ".pts.bin",
+                NetFile = id + ".net.gz"
+            };
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("archive rebuild failed (" + id + "): " + ex.Message);
+            return null;
         }
     }
 }
