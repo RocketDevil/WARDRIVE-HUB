@@ -6,7 +6,7 @@
 <title>Flasher &middot; PURE UPLOADER HUB</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/hub.css">
 <style>
   .drop {
@@ -78,6 +78,13 @@
         </div>
         <input type="file" id="file" style="display:none" accept=".bin,.uf2,.hex,.zip">
         <div class="sep"></div>
+        <div class="row modes">
+          <span class="lbl" style="margin:0">Modus</span>
+          <label class="chip"><input type="radio" name="mode-esp32" value="full" checked> Full flash</label>
+          <label class="chip"><input type="radio" name="mode-esp32" value="update"> Update flash</label>
+          <span class="tag info" id="mode-offset-esp32">0x0</span>
+          <span class="muted small" id="mode-hint-esp32"></span>
+        </div>
         <div class="row">
           <label class="lbl" style="margin:0">Offset</label>
           <input type="text" id="offset" value="0x0" style="width:110px"
@@ -104,6 +111,13 @@
           <button class="btn ghost sm" id="btn-mc-load">Releases laden</button>
           <span class="muted small" id="mc-note">GitHub-Releases von meshcore-dev/MeshCore</span>
         </div>
+        <div class="row modes" style="margin-bottom:10px">
+          <span class="lbl" style="margin:0">Modus</span>
+          <label class="chip"><input type="radio" name="mode-meshcore" value="full" checked> Full flash</label>
+          <label class="chip"><input type="radio" name="mode-meshcore" value="update"> Update flash</label>
+          <span class="tag info" id="mode-offset-meshcore">0x0</span>
+          <span class="muted small" id="mode-hint-meshcore"></span>
+        </div>
         <div style="max-height:280px; overflow:auto">
           <table id="mc-list">
             <thead><tr><th>Datei</th><th>Groesse</th><th></th></tr></thead>
@@ -118,8 +132,24 @@
           <span class="muted small" id="mt-note">release.meshtastic.org</span>
         </div>
         <div class="row" style="margin-bottom:10px">
-          <select id="mt-target" style="flex:1"></select>
+          <input type="text" id="mt-target" list="mt-boards" style="flex:1"
+                 placeholder="Board, z.B. heltec-v3">
+          <datalist id="mt-boards">
+            <option value="heltec-v3"><option value="heltec-v2"><option value="heltec-v2_1">
+            <option value="tbeam"><option value="tbeam-s3"><option value="helix-v3">
+            <option value="t-echo"><option value="rak4631"><option value="rak4631-s3">
+            <option value="nrf52840dk"><option value="tlora-v2"><option value="tlora-v1">
+            <option value="seeed-xiao-s3"><option value="nano-g1"><option value="station-g1">
+            <option value="wifi-kit-2"><option value="meshtasticdIY">
+          </datalist>
           <button class="btn ghost sm" id="btn-mt-info">Zieldateien</button>
+        </div>
+        <div class="row modes" style="margin-bottom:10px">
+          <span class="lbl" style="margin:0">Modus</span>
+          <label class="chip"><input type="radio" name="mode-meshtastic" value="full" checked> Full flash</label>
+          <label class="chip"><input type="radio" name="mode-meshtastic" value="update"> Update flash</label>
+          <span class="tag info" id="mode-offset-meshtastic">0x0</span>
+          <span class="muted small" id="mode-hint-meshtastic"></span>
         </div>
         <div style="max-height:240px; overflow:auto">
           <table id="mt-list">
@@ -188,7 +218,6 @@
 <div id="toast"></div>
 <script src="js/i18n.js"></script>
 <script src="js/hub.js"></script>
-<script type="module" src="lib/esp-web-tools/install-button.js"></script>
 <script type="module">
 import { ESPLoader, Transport, HardReset } from './lib/esptool-js.bundle.js';
 
@@ -250,6 +279,58 @@ function offsetState() {
   return auto ? fallback : parseOffset($('#offset').value, fallback);
 }
 
+// ------------------------------------------------------------- Flash-Modus
+
+// Je Geraet zwei Modi: Full flash (Bootloader + Partitionen + App, Offset 0x0)
+// und Update flash (nur die App, Offset 0x10000). Der Modus setzt Offset und
+// Loesch-Verhalten fest - so kann nicht mit dem falschen Offset geflasht werden.
+const MODES = {
+  esp32: {
+    full:   { offset: 0x0,     erase: true,  hint: 'Offset 0x0 - Image mit Bootloader, Partitionen und App. Flash wird vorher geloescht.' },
+    update: { offset: 0x10000, erase: false, hint: 'Offset 0x10000 - nur die App, Bootloader und Partitionen bleiben erhalten.' }
+  },
+  meshcore: {
+    full:   { offset: 0x0,     erase: true,  hint: 'Offset 0x0 - nur die "*-merged.bin" (Bootloader + Partitionen + App).' },
+    update: { offset: 0x10000, erase: false, hint: 'Offset 0x10000 - nur die App-Binaries, Bootloader und Partitionen bleiben erhalten.' }
+  },
+  meshtastic: {
+    full:   { offset: 0x0,     erase: true,  hint: 'Offset 0x0 - nur die Factory-Datei (Bootloader + Partitionen + App).' },
+    update: { offset: 0x10000, erase: false, hint: 'Offset 0x10000 - nur die App-Dateien, Bootloader und Partitionen bleiben erhalten.' }
+  }
+};
+
+function modeOf(tab) {
+  const el = document.querySelector(`input[name="mode-${tab}"]:checked`);
+  return el ? el.value : 'full';
+}
+
+function applyMode(tab) {
+  const m = MODES[tab][modeOf(tab)];
+  const off = document.getElementById('mode-offset-' + tab);
+  if (off) off.textContent = '0x' + m.offset.toString(16);
+  const hint = document.getElementById('mode-hint-' + tab);
+  if (hint) hint.textContent = t(m.hint);
+  if (tab === 'esp32' && $('#chk-auto').checked) {
+    setOffset(m.offset);
+    $('#chk-erase').checked = m.erase;
+  }
+  return m;
+}
+
+document.querySelectorAll('input[name^="mode-"]').forEach(r => {
+  r.addEventListener('change', () => {
+    const tab = r.name.replace('mode-', '');
+    applyMode(tab);
+    if (tab === 'meshcore' && window.__mcAssets) renderMcAssets();
+    if (tab === 'meshtastic' && window.__mtFiles) renderMtFiles();
+  });
+});
+
+// Modus-Anzeige (Offset-Tag + Hinweis) beim Start setzen
+try { ['esp32', 'meshcore', 'meshtastic'].forEach(tab => applyMode(tab)); } catch (e) { console.error('applyMode', e); log('applyMode: ' + e.message + ' / ' + e.stack, 'error'); }
+
+// ------------------------------------------------------- Firmware-Quellen
+
 async function pickFile(file) {
   if (file.name.toLowerCase().endsWith('.uf2')) {
     log('UF2-Dateien koennen nicht ueber Web Serial geflasht werden - Datei auf das Board-Laufwerk ziehen.', 'warn');
@@ -257,14 +338,37 @@ async function pickFile(file) {
     return;
   }
   const buf = new Uint8Array(await file.arrayBuffer());
-  const merged = /-merged\.bin$/i.test(file.name);
-  selected = { name: file.name, data: buf, offset: merged ? 0 : 0x10000, erase: merged, remoteUrl: null };
-  if ($('#chk-auto').checked) setOffset(selected.offset);
+  const m = MODES.esp32[modeOf('esp32')];
+  const off = $('#chk-auto').checked ? m.offset : parseOffset($('#offset').value, m.offset);
+  selected = { name: file.name, data: buf, offset: off, erase: m.erase, remoteUrl: null };
+  if ($('#chk-auto').checked) setOffset(off);
   $('#fw-state').textContent = `${file.name} (${fmtBytes(buf.length)}) - Offset 0x${offsetState().toString(16)}`;
   log(`Firmware gewaehlt: ${file.name}, ${fmtBytes(buf.length)}`);
 }
 
 // ------------------------------------------------------- Firmware-Quellen
+
+// Der Hub laeuft auf dem gleichen Rechner: sein Firmware-Proxy umgeht das
+// CORS-Verbot der Hersteller. Fuer den Fall, dass der Flasher ohne Hub
+// geoeffnet wird, gibt es zusaetzlich einen oeffentlichen Text-Proxy.
+async function fetchFlexible(url, binary) {
+  try {
+    const r = await fetch('/api/firmware/file?url=' + encodeURIComponent(url));
+    if (r.ok) return binary ? await r.arrayBuffer() : await r.json();
+  } catch (e) { }
+  if (!binary) {
+    try {
+      const r = await fetch('https://r.jina.ai/' + url);
+      if (r.ok) {
+        let txt = await r.text();
+        const i = txt.indexOf('Markdown Content:');
+        if (i >= 0) txt = txt.slice(i + 'Markdown Content:'.length).trim();
+        return JSON.parse(txt);
+      }
+    } catch (e) { }
+  }
+  throw new Error(t('Quelle blockiert den Browser (kein CORS) - bitte den Hub starten') + ': ' + url);
+}
 
 async function pickRemote(name, url, offset, erase) {
   // Ueber den Hub laden: der Browser darf GitHub nicht direkt (CORS).
@@ -300,50 +404,55 @@ $('#btn-mc-load').addEventListener('click', async () => {
       .slice(0, 200);
 
     note.textContent = `${tag.tag_name} - ${assets.length} Treffer`;
-    document.querySelector('#mc-list tbody').innerHTML = assets.map(a => `<tr>
-        <td class="small">${esc(a.name)}</td>
-        <td class="num small">${fmtBytes(a.size)}</td>
-        <td>${a.name.toLowerCase().endsWith('.uf2')
-              ? '<span class="tag warn">UF2</span>'
-              : `<button class="btn ghost sm" data-url="${esc(a.browser_download_url)}" data-name="${esc(a.name)}">waehlen</button>`}</td>
-      </tr>`).join('');
-
-    document.querySelectorAll('#mc-list [data-url]').forEach(b => {
-      b.addEventListener('click', async () => {
-        try {
-          const merged = /-merged\.bin$/i.test(b.dataset.name);
-          await pickRemote(b.dataset.name, b.dataset.url, merged ? 0 : 0x10000, merged);
-          toast('Firmware bereit: ' + b.dataset.name, 'ok');
-        } catch (e) { log('Download: ' + e.message, 'error'); }
-      });
-    });
+    window.__mcAssets = assets;
+    window.__mcTag = tag;
+    renderMcAssets();
   } catch (e) {
     note.textContent = 'Fehler: ' + e.message;
     log('MeshCore-Releases: ' + e.message, 'error');
   }
 });
 
+// MeshCore: zeigt nur die Dateien, die zum gewaehlten Modus passen.
+function renderMcAssets() {
+    const assets = window.__mcAssets || [];
+  const mode = modeOf('meshcore');
+  const m = MODES.meshcore[mode];
+  const merged = /-merged\.bin$/i;
+  const list = assets.filter(a => {
+    if (a.name.toLowerCase().endsWith('.uf2')) return false;
+    return mode === 'full' ? merged.test(a.name) : !merged.test(a.name);
+  });
+  const note = $('#mc-note');
+  if (note && window.__mcTag) {
+    note.textContent = `${window.__mcTag.tag_name} - ${list.length} Treffer (${t('Modus')}: ${t(mode === 'full' ? 'Full flash' : 'Update flash')})`;
+  }
+  document.querySelector('#mc-list tbody').innerHTML = list.map(a => `<tr>
+        <td class="small">${esc(a.name)}</td>
+        <td class="num small">${fmtBytes(a.size)}</td>
+        <td><button class="btn ghost sm" data-url="${esc(a.browser_download_url)}" data-name="${esc(a.name)}">${t('waehlen')} (0x${m.offset.toString(16)})</button></td>
+      </tr>`).join('') || `<tr><td colspan="3" class="muted small">${t('keine Datei fuer diesen Modus')}</td></tr>`;
+
+  document.querySelectorAll('#mc-list [data-url]').forEach(b => {
+    b.addEventListener('click', async () => {
+      try {
+        const mm = MODES.meshcore[modeOf('meshcore')];
+        await pickRemote(b.dataset.name, b.dataset.url, mm.offset, mm.erase);
+        toast('Firmware bereit: ' + b.dataset.name, 'ok');
+      } catch (e) { log('Download: ' + e.message, 'error'); }
+    });
+  });
+}
+
 $('#btn-mt-load').addEventListener('click', async () => {
   const note = $('#mt-note');
   note.textContent = 'lade Index ...';
   try {
-    const idx = await fetch('https://nightly.meshtastic.org/index.json');
-    if (!idx.ok) throw new Error('HTTP ' + idx.status);
-    const data = await idx.json();
-    const version = data.version || (data.versions && data.versions[0]);
+    const data = await fetchFlexible('https://nightly.meshtastic.org/index.json', false);
+    const version = data.version || (data.versions && data.versions[0]) || (data.id ? data.id.replace(/^v/, '') : null);
+    if (!version) throw new Error('keine Version');
     note.textContent = 'Version ' + version;
-
-    let targets = data.targets || [];
-    if (!targets.length) {
-      const rel = await fetch('https://release.meshtastic.org/index.json');
-      const relData = await rel.json();
-      version = relData.version || version;
-      targets = relData.targets || [];
-    }
-
-    const sel = $('#mt-target');
-    sel.innerHTML = targets.map(t => `<option value="${esc(t.board)}">${esc(t.board)} (${esc(t.platform)})</option>`).join('');
-    window.__mt = { version, targets };
+    window.__mt = { version };
     await loadMtTarget();
   } catch (e) {
     note.textContent = 'Fehler: ' + e.message;
@@ -352,40 +461,55 @@ $('#btn-mt-load').addEventListener('click', async () => {
 });
 
 async function loadMtTarget() {
-  const board = $('#mt-target').value;
+  const board = ($('#mt-target').value || '').trim();
   if (!board || !window.__mt) return;
   const version = window.__mt.version;
-  const url = `https://release.meshtastic.org/${version}/firmware-${board}-${version}.mt.json`;
+  // Das Manifest liegt direkt unter dem Host (nicht im Versionsordner).
+  const url = `https://nightly.meshtastic.org/firmware-${board}-${version}.mt.json`;
   try {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const m = await r.json();
-    window.__mtFiles = m;
-    const base = `https://release.meshtastic.org/${version}/`;
-    document.querySelector('#mt-list tbody').innerHTML = (m.files || []).map(f => {
-      const isUf2 = f.name.endsWith('.uf2');
-      const isFactory = f.name.includes('factory');
-      const offset = isFactory ? 0 : 0x10000;
-      return `<tr>
-          <td class="small">${esc(f.name)}</td>
-          <td class="num small">${fmtBytes(f.bytes || 0)}</td>
-          <td><span class="tag">${isUf2 ? 'UF2' : (isFactory ? 'factory' : (f.part_name || 'app'))}</span></td>
-          <td>${isUf2 ? '<span class="tag warn">nur Datei</span>'
-              : `<button class="btn ghost sm" data-url="${esc(base + f.name)}" data-name="${esc(f.name)}" data-off="${offset}">waehlen</button>`}</td>
-        </tr>`;
-    }).join('');
-
-    document.querySelectorAll('#mt-list [data-url]').forEach(b => {
-      b.addEventListener('click', async () => {
-        try {
-          await pickRemote(b.dataset.name, b.dataset.url, parseInt(b.dataset.off, 10), true);
-          toast('Firmware bereit: ' + b.dataset.name, 'ok');
-        } catch (e) { log('Download: ' + e.message, 'error'); }
-      });
-    });
+    const m = await fetchFlexible(url, false);
+    window.__mtFiles = m.files || [];
+    window.__mtBase = 'https://nightly.meshtastic.org/';
+    renderMtFiles();
   } catch (e) {
     log('Zieldateien: ' + e.message, 'error');
   }
+}
+
+// Meshtastic: Full flash -> nur die Factory-Datei, Update flash -> nur die
+// App-Partitionen (app0/app1/ota).
+function renderMtFiles() {
+  const files = window.__mtFiles || [];
+  const base = window.__mtBase || '';
+  const mode = modeOf('meshtastic');
+  const m = MODES.meshtastic[mode];
+  const list = files.filter(f => {
+    if (f.name.endsWith('.uf2')) return false;
+    const isFactory = f.name.includes('factory');
+    if (mode === 'full') return isFactory;
+    const part = (f.part_name || '').toLowerCase();
+    return !isFactory && !f.name.endsWith('.elf') && (part === 'app0' || part === 'app1' || part === 'ota' || part === 'app');
+  });
+  document.querySelector('#mt-list tbody').innerHTML = list.map(f => {
+    const isFactory = f.name.includes('factory');
+    const offset = isFactory ? 0 : 0x10000;
+    return `<tr>
+          <td class="small">${esc(f.name)}</td>
+          <td class="num small">${fmtBytes(f.bytes || 0)}</td>
+          <td><span class="tag">${isFactory ? 'factory' : (f.part_name || 'app')}</span></td>
+          <td><button class="btn ghost sm" data-url="${esc(base + f.name)}" data-name="${esc(f.name)}" data-off="${offset}">${t('waehlen')} (0x${offset.toString(16)})</button></td>
+        </tr>`;
+  }).join('') || `<tr><td colspan="4" class="muted small">${t('keine Datei fuer diesen Modus')}</td></tr>`;
+
+  document.querySelectorAll('#mt-list [data-url]').forEach(b => {
+    b.addEventListener('click', async () => {
+      try {
+        const mm = MODES.meshtastic[modeOf('meshtastic')];
+        await pickRemote(b.dataset.name, b.dataset.url, parseInt(b.dataset.off, 10), mm.erase);
+        toast('Firmware bereit: ' + b.dataset.name, 'ok');
+      } catch (e) { log('Download: ' + e.message, 'error'); }
+    });
+  });
 }
 $('#btn-mt-info').addEventListener('click', loadMtTarget);
 
@@ -472,13 +596,19 @@ $('#btn-ewt-prepare').addEventListener('click', async () => {
 
 // --------------------------------------------------------------- Tabs
 
-$('#fw-tabs').querySelectorAll('button').forEach(b => {
-  b.addEventListener('click', () => {
-    $('#fw-tabs').querySelectorAll('button').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    ['local', 'meshcore', 'meshtastic', 'uf2', 'ewt'].forEach(t => $('#tab-' + t).style.display = (t === b.dataset.tab) ? '' : 'none');
+  $('#fw-tabs').querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => {
+      $('#fw-tabs').querySelectorAll('button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      ['local', 'meshcore', 'meshtastic', 'uf2', 'ewt'].forEach(t => $('#tab-' + t).style.display = (t === b.dataset.tab) ? '' : 'none');
+      // ESP Web Tools wird erst bei Bedarf geladen: das vendorisierte Paket
+      // zieht ein CDN-Import und wuerste den Seitenstart um ~40 s verzoegern.
+      if (b.dataset.tab === 'ewt' && !window.__ewtLoaded) {
+        window.__ewtLoaded = true;
+        import('./lib/esp-web-tools/install-button.js').catch(e => log('ESP Web Tools: ' + e.message, 'error'));
+      }
+    });
   });
-});
 
 // ------------------------------------------------------------- Flashen
 

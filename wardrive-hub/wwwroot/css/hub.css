@@ -775,3 +775,12 @@ ol.steps li code { color: var(--cyan); background: rgba(0, 229, 255, .08); borde
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Flash-Modus: Radio-Gruppe je Geraet */
+.row.modes { align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.row.modes .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-family: var(--display);
+  font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); transition: .15s; }
+.row.modes .chip:hover { color: var(--cyan); border-color: var(--cyan); }
+.row.modes .chip input { accent-color: var(--cyan); margin: 0; }
+.row.modes .chip:has(input:checked) { color: var(--cyan); border-color: var(--cyan); background: rgba(0,229,255,.1); }

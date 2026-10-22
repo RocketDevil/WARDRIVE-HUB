@@ -493,9 +493,28 @@ const I18N = {
   'Update wird installiert, der Hub startet neu ...': 'Update is being installed, the hub will restart ...',
   'Update fehlgeschlagen: ': 'Update failed: ',
   'ist da - installiert:': 'is available - installed:',
-  'Die Laufzeitdaten (Credentials, Tracks, Budget) liegen in %APPDATA%\\WardriveHub\\ - also ausserhalb des Programmordners. Ein Update ersetzt nur die Programmdateien, deine Daten bleiben erhalten. Fuer einen USB-Stick: lege neben der Exe die Datei portable.dat an, dann liegen die Daten in data\\ daneben.':
-    'The runtime data (credentials, tracks, budget) lives in %APPDATA%\\WardriveHub\\ - outside of the program folder. An update only replaces the program files, your data is kept. For a USB stick: put the file portable.dat next to the exe, then the data lives in data\\ next to it.'
-};
+    'Die Laufzeitdaten (Credentials, Tracks, Budget) liegen in %APPDATA%\\WardriveHub\\ - also ausserhalb des Programmordners. Ein Update ersetzt nur die Programmdateien, deine Daten bleiben erhalten. Fuer einen USB-Stick: lege neben der Exe die Datei portable.dat an, dann liegen die Daten in data\\ daneben.':
+      'The runtime data (credentials, tracks, budget) lives in %APPDATA%\\WardriveHub\\ - outside of the program folder. An update only replaces the program files, your data is kept. For a USB stick: put the file portable.dat next to the exe, then the data lives in data\\ next to it.',
+
+    // ------------------------------------- Flash-Modus (Full / Update)
+    'Full flash': 'Full flash',
+    'Update flash': 'Update flash',
+    'keine Datei fuer diesen Modus': 'no file for this mode',
+    'Offset 0x0 - Image mit Bootloader, Partitionen und App. Flash wird vorher geloescht.':
+      'Offset 0x0 - image with bootloader, partitions and app. The flash is erased first.',
+    'Offset 0x10000 - nur die App, Bootloader und Partitionen bleiben erhalten.':
+      'Offset 0x10000 - only the app, bootloader and partitions stay untouched.',
+    'Offset 0x0 - nur die "*-merged.bin" (Bootloader + Partitionen + App).':
+      'Offset 0x0 - only the "*-merged.bin" files (bootloader + partitions + app).',
+    'Offset 0x10000 - nur die App-Binaries, Bootloader und Partitionen bleiben erhalten.':
+      'Offset 0x10000 - only the app binaries, bootloader and partitions stay untouched.',
+    'Offset 0x0 - nur die Factory-Datei (Bootloader + Partitionen + App).':
+      'Offset 0x0 - only the factory file (bootloader + partitions + app).',
+    'Offset 0x10000 - nur die App-Dateien, Bootloader und Partitionen bleiben erhalten.':
+      'Offset 0x10000 - only the app files, bootloader and partitions stay untouched.',
+    'Quelle blockiert den Browser (kein CORS) - bitte den Hub starten':
+      'The source blocks the browser (no CORS) - please start the hub'
+  };
 
 // Teil-Ersetzungen: kurze Vorgaenge, die mitten im Text stehen.
 // Bewusst getrennt von I18N: eine Ersetzung darf nie wiederholt werden
