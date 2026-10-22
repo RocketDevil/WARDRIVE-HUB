@@ -9,3 +9,17 @@ wardrive-hub.exe
 wardrive-hub.dll
 wardrive-hub.deps.json
 wardrive-hub.runtimeconfig.json
+
+# Release-Dateien, die ein Update in den Projektordner legt
+Microsoft.*.dll
+System.*.dll
+coreclr.dll
+hostfxr.dll
+hostpolicy.dll
+clr*.dll
+mscor*.dll
+netstandard.dll
+msquic.dll
+createdump.exe
+web.config
+VERSION.txt
