@@ -19,6 +19,11 @@
     <None Remove="publish\**" />
     <None Remove="data\**" />
     <Compile Remove="data\**" />
+    <!-- Test-Fixtures mitliefern: der Selftest (7/7) braucht sie auch im
+         Release. Ohne dieses Remove+Include bleiben die .txt-Fixtures
+         (mayhem/sbs1) beim Publish weg - das Web-SDK nimmt sie nicht mit. -->
+    <Content Remove="tests\**" />
+    <Content Include="tests\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
