@@ -99,7 +99,9 @@ window.I18N = {
     'Offset 0x0 - only the factory file (bootloader + partitions + app).',
   'Offset 0x10000 - nur die App-Dateien, Bootloader und Partitionen bleiben erhalten.':
     'Offset 0x10000 - only the app files, bootloader and partitions stay untouched.',
-  'hint-manual': 'Manueller Offset - er hat Vorrang vor dem Modus:'
+  'hint-manual': 'Manueller Offset - er hat Vorrang vor dem Modus:',
+  'Quelle blockiert den Browser (kein CORS) - bitte den Hub starten':
+    'The source blocks the browser (no CORS) - please start the hub'
 };
 
 const I18N_LANGS = [
