@@ -70,8 +70,7 @@ window.I18N = {
 
   // ------------------------------------- Elemente mit data-i18n-html
   'subtitle':
-    'MeshCore &middot; Meshtastic &middot; ESP32 &middot; in the browser',
-  'offset-note':
+    'MeshCore &middot; Meshtastic &middot; ESP32 &middot; in the browser',  'offset-note':
     '<code>0x0</code> = merged images (bootloader+partitions+app) &middot; ' +
     '<code>0x10000</code> = plain app binary &middot; free entry possible.',
   'uf2-hinweis':
@@ -81,7 +80,26 @@ window.I18N = {
   'webserial-hinweis':
     'Runs completely in the browser via <b>Web Serial</b> - no installation, no data leaves the computer. ' +
     'Requires Chrome/Edge and a secure context address (<code>https://</code> or <code>http://localhost</code>). ' +
-    'For CP210x/CH340 the Windows driver must be installed.'
+    'For CP210x/CH340 the Windows driver must be installed.',
+
+  // ------------------------------------- Flash-Modus (Full / Update)
+  'Modus': 'Mode',
+  'Full flash': 'Full flash',
+  'Update flash': 'Update flash',
+  'keine Datei fuer diesen Modus': 'no file for this mode',
+  'Offset 0x0 - Image mit Bootloader, Partitionen und App. Flash wird vorher geloescht.':
+    'Offset 0x0 - image with bootloader, partitions and app. The flash is erased first.',
+  'Offset 0x10000 - nur die App, Bootloader und Partitionen bleiben erhalten.':
+    'Offset 0x10000 - only the app, bootloader and partitions stay untouched.',
+  'Offset 0x0 - nur die "*-merged.bin" (Bootloader + Partitionen + App).':
+    'Offset 0x0 - only the "*-merged.bin" files (bootloader + partitions + app).',
+  'Offset 0x10000 - nur die App-Binaries, Bootloader und Partitionen bleiben erhalten.':
+    'Offset 0x10000 - only the app binaries, bootloader and partitions stay untouched.',
+  'Offset 0x0 - nur die Factory-Datei (Bootloader + Partitionen + App).':
+    'Offset 0x0 - only the factory file (bootloader + partitions + app).',
+  'Offset 0x10000 - nur die App-Dateien, Bootloader und Partitionen bleiben erhalten.':
+    'Offset 0x10000 - only the app files, bootloader and partitions stay untouched.',
+  'hint-manual': 'Manueller Offset - er hat Vorrang vor dem Modus:'
 };
 
 const I18N_LANGS = [
