@@ -526,7 +526,10 @@ function renderMtFiles() {
   const list = files.filter(f => {
     if (f.name.endsWith('.uf2')) return false;
     const isFactory = f.name.includes('factory');
-    return mode === 'full' ? isFactory : !isFactory;
+    if (mode === 'full') return isFactory;
+    // Update: nur die App-Partitionen (app0/app1/ota) - kein ELF, kein littlefs
+    const part = (f.part_name || '').toLowerCase();
+    return !isFactory && !f.name.endsWith('.elf') && (part === 'app0' || part === 'app1' || part === 'ota' || part === 'app');
   });
 
   document.querySelector('#mt-list tbody').innerHTML = list.map(f => {
