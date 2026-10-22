@@ -3,3 +3,9 @@ obj/
 data/
 *.user
 .vs/
+
+# Vom alten Update-Mechanismus in den Projektordner kopierte Release-Dateien
+wardrive-hub.exe
+wardrive-hub.dll
+wardrive-hub.deps.json
+wardrive-hub.runtimeconfig.json

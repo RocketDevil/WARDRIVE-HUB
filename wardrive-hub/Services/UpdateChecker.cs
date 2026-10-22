@@ -127,12 +127,39 @@ public sealed class UpdateChecker
         var entries = Directory.GetFileSystemEntries(stage);
         var src = entries.Length == 1 && Directory.Exists(entries[0]) ? entries[0] : stage;
 
-        var appDir = AppPaths.Root;
-        var exe = Environment.ProcessPath ?? Path.Combine(appDir, "wardrive-hub.exe");
+        // Zielverzeichnis: dort liegen die Dateien der laufenden Anwendung.
+        // Im Publish-Fall ist das der Programmordner, im Dev-Fall ("dotnet run")
+        // der Build-Output - genau dort liegt die DLL, die gerade laeuft.
+        // Sonst wuerde der Dev-Build sein eigenes Update nicht uebernehmen.
+        var appDir = AppContext.BaseDirectory;
+
+        // Startet die Anwendung ueber ihre eigene Exe, wird die direkt neu
+        // gestartet. "dotnet run" startet dagegen ueber dotnet.exe - dann
+        // nimmt die Apphost-Exe im selben Ordner.
+        var exe = Environment.ProcessPath ?? "";
+        if (!Path.GetFileName(exe).StartsWith("wardrive-hub", StringComparison.OrdinalIgnoreCase))
+            exe = Path.Combine(appDir, "wardrive-hub.exe");
         var args = string.Join(" ", Environment.GetCommandLineArgs().Skip(1)
             .Where(a => !a.StartsWith("ContentRoot=")));
 
         var cmd = Path.Combine(work, "apply-update.cmd");
+
+        // Der Neustart laeuft ueber wscript: damit startet der Hub
+        // vollstaendig losgeloest von der Konsole des Update-Skripts.
+        // Ein "start" im Batch stirbt, sobald die aufrufende Konsole
+        // (dotnet run, IDE, Explorer) mit beendet wird.
+        var vbs = Path.Combine(work, "restart.vbs");
+        File.WriteAllText(vbs, string.Join("\r\n", new[]
+        {
+            "' Restarts the hub detached from the console of the update script.",
+            "Dim sh, cmd",
+            "Set sh = CreateObject(\"WScript.Shell\")",
+            $"sh.CurrentDirectory = \"{appDir}\"",
+            $"cmd = \"\"\"{exe}\"\" {args}\"",
+            "sh.Run cmd, 0, False",
+            ""
+        }));
+
         File.WriteAllText(cmd, string.Join("\r\n", new[]
         {
             "@echo off",
@@ -143,8 +170,15 @@ public sealed class UpdateChecker
             ":wait",
             "timeout /t 1 /nobreak >nul",
             $"tasklist /fi \"PID eq {Environment.ProcessId}\" 2>nul | find \"{Environment.ProcessId}\" >nul && goto wait",
+            // Alte Programmdateien komplett wegraeumen und neu befuellen.
+            // Ein blosses Ueberschreiben mischt sonst die self-contained
+            // Release-Dateien mit einem Dev-Build - die Kombination startet nicht.
+            $"if exist \"{appDir}\\portable.dat\" move /y \"{appDir}\\portable.dat\" \"{work}\\portable.dat\" >nul 2>&1",
+            $"for /d %%D in (\"{appDir}\\*\") do rd /s /q \"%%D\" >nul 2>&1",
+            $"del /q \"{appDir}\\*\" >nul 2>&1",
+            $"if exist \"{work}\\portable.dat\" move /y \"{work}\\portable.dat\" \"{appDir}\\portable.dat\" >nul 2>&1",
             $"xcopy /E /I /Y /Q \"{src}\\*\" \"{appDir}\" >nul",
-            $"start \"\" \"{exe}\" {args}",
+            $"wscript.exe //nologo \"{vbs}\"",
             "del /q \"" + zip + "\" >nul 2>&1",
             "exit /b 0",
             ""
