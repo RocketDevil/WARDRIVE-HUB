@@ -130,7 +130,16 @@
           <span class="muted small" id="mt-note">release.meshtastic.org</span>
         </div>
         <div class="row" style="margin-bottom:10px">
-          <select id="mt-target" style="flex:1"></select>
+          <input type="text" id="mt-target" list="mt-boards" style="flex:1"
+                 placeholder="Board, z.B. heltec-v3">
+          <datalist id="mt-boards">
+            <option value="heltec-v3"><option value="heltec-v2"><option value="heltec-v2_1">
+            <option value="tbeam"><option value="tbeam-s3"><option value="helix-v3">
+            <option value="t-echo"><option value="rak4631"><option value="rak4631-s3">
+            <option value="nrf52840dk"><option value="tlora-v2"><option value="tlora-v1">
+            <option value="seeed-xiao-s3"><option value="nano-g1"><option value="station-g1">
+            <option value="wifi-kit-2"><option value="meshtasticdIY">
+          </datalist>
           <button class="btn ghost sm" id="btn-mt-info">Zieldateien</button>
         </div>
         <div class="row modes" style="margin-bottom:10px">
@@ -198,6 +207,34 @@ setupLangSwitch('langbar');
 applyI18n(document);
 
 // ------------------------------------------------------- Alternative Flasher
+
+// Manche Quellen (Meshtastic) senden keine CORS-Header - dann blockiert der
+// Browser die Antwort. Deshalb gibt es drei Wege:
+//  1) direkt
+//  2) ueber den laufenden Hub (gleicher Rechner): /api/firmware/file?url=
+//  3) ueber einen oeffentlichen Text-Proxy (nur fuer JSON)
+async function fetchFlexible(url, binary) {
+  try {
+    const r = await fetch(url);
+    if (r.ok) return binary ? await r.arrayBuffer() : await r.json();
+  } catch (e) { }
+  try {
+    const r = await fetch('/api/firmware/file?url=' + encodeURIComponent(url));
+    if (r.ok) return binary ? await r.arrayBuffer() : await r.json();
+  } catch (e) { }
+  if (!binary) {
+    try {
+      const r = await fetch('https://r.jina.ai/' + url);
+      if (r.ok) {
+        let txt = await r.text();
+        const i = txt.indexOf('Markdown Content:');
+        if (i >= 0) txt = txt.slice(i + 'Markdown Content:'.length).trim();
+        return JSON.parse(txt);
+      }
+    } catch (e) { }
+  }
+  throw new Error(t('Quelle blockiert den Browser (kein CORS) - bitte den Hub starten') + ': ' + url);
+}
 
 const ALT_FLASHER = [
   { name: 'ESPConnect', by: 'The Last Outpost Workshop',
@@ -360,9 +397,7 @@ async function pickFile(file) {
 
 async function pickRemote(name, url, offset, erase) {
   log(t('lade ') + url + ' ...');
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error('HTTP ' + resp.status);
-  const buf = new Uint8Array(await resp.arrayBuffer());
+  const buf = new Uint8Array(await fetchFlexible(url, true));
   selected = { name, data: buf, offset, erase: !!erase };
   if ($('#chk-auto').checked) setOffset(selected.offset);
   $('#fw-state').textContent = `${name} (${fmtBytes(buf.length)}) - Offset 0x${offsetState().toString(16)}`;
@@ -445,20 +480,18 @@ $('#btn-mt-load').addEventListener('click', async () => {
   const note = $('#mt-note');
   note.textContent = t('lade Index ...');
   try {
-    let version = null, targets = [];
+    let version = null;
     try {
-      const idx = await fetch('https://nightly.meshtastic.org/index.json');
-      const d = await idx.json();
-      version = d.version; targets = d.targets || [];
+      const d = await fetchFlexible('https://nightly.meshtastic.org/index.json', false);
+      version = d.version || (d.id ? d.id.replace(/^v/, '') : null);
     } catch { }
-    if (!targets.length) {
-      const rel = await fetch('https://release.meshtastic.org/index.json');
-      const d = await rel.json();
-      version = d.version; targets = d.targets || [];
+    if (!version) {
+      const d = await fetchFlexible('https://release.meshtastic.org/index.json', false);
+      version = d.version || (d.id ? d.id.replace(/^v/, '') : null);
     }
+    if (!version) throw new Error('keine Version');
     note.textContent = 'Version ' + version;
-    $('#mt-target').innerHTML = targets.map(t => `<option value="${esc(t.board)}">${esc(t.board)} (${esc(t.platform)})</option>`).join('');
-    window.__mt = { version, targets };
+    window.__mt = { version, targets: [] };
     await loadMtTarget();
   } catch (e) {
     note.textContent = t('Fehler: ') + e.message;
@@ -467,16 +500,15 @@ $('#btn-mt-load').addEventListener('click', async () => {
 });
 
 async function loadMtTarget() {
-  const board = $('#mt-target').value;
+  const board = ($('#mt-target').value || '').trim();
   if (!board || !window.__mt) return;
   const version = window.__mt.version;
-  const url = `https://release.meshtastic.org/${version}/firmware-${board}-${version}.mt.json`;
+  // Das Manifest liegt direkt unter dem Host (nicht im Versionsordner).
+  const url = `https://nightly.meshtastic.org/firmware-${board}-${version}.mt.json`;
   try {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const m = await r.json();
+    const m = await fetchFlexible(url, false);
     window.__mtFiles = m.files || [];
-    window.__mtBase = `https://release.meshtastic.org/${version}/`;
+    window.__mtBase = 'https://nightly.meshtastic.org/';
     renderMtFiles();
   } catch (e) {
     log(t('Zieldateien: ') + e.message, 'error');
