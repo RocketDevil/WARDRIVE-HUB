@@ -7,7 +7,10 @@ public enum UploadStatus
     Running,
     Success,
     Failed,
-    Skipped
+    Skipped,
+    // Neu ans Ende - die serialisierten Zahlen der bestehenden index.json
+    // duerfen sich nicht verschieben.
+    RateLimited
 }
 
 public class TargetUploadState

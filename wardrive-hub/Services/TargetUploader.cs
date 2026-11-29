@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace WardriveHub.Services;
 
@@ -625,6 +627,42 @@ public sealed class TargetUploader
 
     // ------------------------------------------------------------- HTTP
 
+    // Wann pro Ziel zuletzt eine Anfrage rausging (fuer den Mindestabstand).
+    private static readonly ConcurrentDictionary<string, DateTime> _lastSend = new();
+
+    /// <summary>
+    /// Mindestabstand zwischen zwei Anfragen je Ziel. WDGWars limitiert auf
+    /// 60 Anfragen pro Minute - ohne Takt kommt dort garantiert 429.
+    /// </summary>
+    private static int MinIntervalMs(TargetSpec spec)
+    {
+        var scope = spec.Scope ?? spec.Id ?? "";
+        if (scope.StartsWith("wdgw", StringComparison.OrdinalIgnoreCase)) return 1500;
+        if (scope.StartsWith("wardrift", StringComparison.OrdinalIgnoreCase)) return 1500;
+        return 800;
+    }
+
+    /// <summary>
+    /// Liest aus einer 429-Antwort, wie lange der Server Warten moechte:
+    /// zuerst das Feld retry_after, sonst die Formulierung im Text
+    /// ("wait 46s", "Try again in 4 seconds").
+    /// </summary>
+    private static int ParseRateLimitWait(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return 10;
+
+        var fromJson = ExtractString(body, "retry_after");
+        if (int.TryParse(fromJson, out var n) && n > 0) return Math.Min(n, 120);
+
+        var m = Regex.Match(body, @"wait\s+for\s+(\d{1,3})\s*(?:s|sec|seconds?)", RegexOptions.IgnoreCase);
+        if (!m.Success) m = Regex.Match(body, @"wait\s+(\d{1,3})\s*(?:s\b|sec\b|seconds?\b)", RegexOptions.IgnoreCase);
+        if (!m.Success) m = Regex.Match(body, @"in\s+(\d{1,3})\s*seconds?", RegexOptions.IgnoreCase);
+        if (m.Success && int.TryParse(m.Groups[1].Value, out var n2) && n2 > 0)
+            return Math.Min(n2 + 2, 120);   // kleiner Sicherheitsaufschlag
+
+        return 10;
+    }
+
     private async Task<(bool Ok, string Message, int Exp)> SendAsync(TargetSpec spec, Part part,
         TrackInfo? track, Action<string>? log, CancellationToken ct)
     {
@@ -636,18 +674,49 @@ public sealed class TargetUploader
 
 
         // gungnir semantics: 3 attempts, backoff 2/4/8 s on 5xx, network errors
-        // and 409 "sequence_conflict" (the same bytes again).
+        // and 409 "sequence_conflict" (the same bytes again). A 429 is retried
+        // after the pause the server itself asks for.
         HttpResponseMessage? resp = null;
         string lastError = "";
+
+        // Per target a minimum distance between two requests - otherwise the
+        // rate limit is hit immediately (WDGWars: 60 requests/minute).
+        var interval = MinIntervalMs(spec);
+        if (_lastSend.TryGetValue(spec.Scope, out var lastSend))
+        {
+            var gap = interval - (DateTime.UtcNow - lastSend).TotalMilliseconds;
+            if (gap > 0) await Task.Delay((int)gap, ct);
+        }
+        _lastSend[spec.Scope] = DateTime.UtcNow;
 
         for (var attempt = 0; attempt < 3; attempt++)
         {
             ct.ThrowIfCancellationRequested();
+
+            // Frische Instanz je Versuch: HttpRequestMessage ist single-use,
+            // sonst scheitert der zweite Versuch mit "already sent".
+            req = BuildRequest(spec, part, key);
+            req.Headers.TryAddWithoutValidation("Accept", "application/json");
+
             try
             {
                 resp = await Http.SendAsync(req, HttpCompletionOption.ResponseContentRead, ct);
                 if ((int)resp.StatusCode < 500)
                 {
+                    // Rate limit: the server tells us how long to wait. Honour
+                    // that pause and try again - otherwise an upload that only
+                    // needs a few seconds of rest is marked as failed.
+                    if (resp.StatusCode == HttpStatusCode.TooManyRequests && attempt < 2)
+                    {
+                        var limitBody = await resp.Content.ReadAsStringAsync(ct);
+                        var waitSec = ParseRateLimitWait(limitBody);
+                        log?.Invoke($"[{spec.Name}] 429 - Limit erreicht, warte {waitSec:0} s (Vorgabe des Servers) ...");
+                        resp.Dispose();
+                        resp = null;
+                        await Task.Delay(TimeSpan.FromSeconds(waitSec), ct);
+                        continue;
+                    }
+
                     // Two uploads on the same key at the same time: retry 409
                     // with exactly the same bytes.
                     if (resp.StatusCode == HttpStatusCode.Conflict && attempt < 2)
@@ -659,12 +728,23 @@ public sealed class TargetUploader
                             resp.Dispose();
                             resp = null;
                             await Task.Delay(TimeSpan.FromSeconds(1 + attempt), ct);
-                            req = BuildRequest(spec, part, key);
                             continue;
                         }
+
+                        // WDGWars rejects byte-identical files that were already
+                        // uploaded. That is not an error - the data is on the
+                        // server - and the same request must not be sent twice
+                        // (HttpRequestMessage is single-use).
+                        if (t.Contains("duplicate_upload", StringComparison.OrdinalIgnoreCase) ||
+                            t.Contains("already uploaded", StringComparison.OrdinalIgnoreCase))
+                        {
+                            resp.Dispose();
+                            resp = null;
+                            return (false, "duplicate_upload: Datei ist bereits hochgeladen (identischer Inhalt)", 0);
+                        }
+
                         resp = null;
-                        using (var keep = await Http.SendAsync(req, HttpCompletionOption.ResponseContentRead, ct))
-                            return (false, $"409: {(await keep.Content.ReadAsStringAsync(ct))}", 0);
+                        return (false, $"409: {t}", 0);
                     }
                     break;
                 }
@@ -684,9 +764,6 @@ public sealed class TargetUploader
                 var wait = TimeSpan.FromSeconds(2 * Math.Pow(2, attempt));
                 log?.Invoke($"[{spec.Name}] {lastError} - neuer Versuch in {wait.TotalSeconds:0} s ...");
                 await Task.Delay(wait, ct);
-                // new request instance (HttpRequestMessage is single-use)
-                req = BuildRequest(spec, part, key);
-                req.Headers.TryAddWithoutValidation("Accept", "application/json");
             }
         }
 
@@ -734,6 +811,13 @@ public sealed class TargetUploader
         if (!body.Contains("\"ok\"")) return false;                 // kein ok-Feld -> nicht beurteilbar
         var ok = ExtractString(body, "ok");
         if (!ok.Equals("true", StringComparison.OrdinalIgnoreCase)) return false;
+
+        // WDGWars stellt die Datei in eine Warteschlange und antwortet mit
+        // einer Job-Id (202, "queued", "poll_url") statt mit Zaehlern. Das ist
+        // eine Annahme, kein stillschweigendes Verwerfen.
+        if (body.Contains("\"poll_url\"", StringComparison.OrdinalIgnoreCase) ||
+            body.Contains("\"queued\"", StringComparison.OrdinalIgnoreCase))
+            return false;
 
         var counters = new[] { "aircraft_imported", "aircraft_already_seen", "meshcore_imported",
                                "meshcore_already_seen", "imported", "captured", "duplicates",

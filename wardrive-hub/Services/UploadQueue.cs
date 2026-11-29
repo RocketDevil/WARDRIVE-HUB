@@ -202,7 +202,14 @@ public sealed class UploadQueue
                     else
                     {
                         var res = await _uploader.UploadAsync(spec, track, msg => Write(msg));
-                        item.Status = res.Ok ? UploadStatus.Success : UploadStatus.Failed;
+                        // 429 = der Server bremst, kein Fehler. "duplicate_upload"
+                        // = die Datei liegt schon auf dem Server, auch kein Fehler.
+                        // Die Meldungen enthalten die eindeutigen Phrasen.
+                        var status = res.Ok ? UploadStatus.Success
+                            : res.Message.Contains("429 Limit erreicht", StringComparison.Ordinal) ? UploadStatus.RateLimited
+                            : res.Message.Contains("duplicate_upload", StringComparison.Ordinal) ? UploadStatus.Skipped
+                            : UploadStatus.Failed;
+                        item.Status = status;
                         item.Message = res.Message;
                         item.Files = res.Files;
                         item.Bytes = res.Bytes;
@@ -211,7 +218,7 @@ public sealed class UploadQueue
                         _budget.Add(spec.Scope, res.Bytes);
 
                         var state = track.Uploads.GetValueOrDefault(spec.Id) ?? new TargetUploadState();
-                        state.Status = res.Ok ? UploadStatus.Success : UploadStatus.Failed;
+                        state.Status = status;
                         state.At = DateTimeOffset.Now;
                         state.Message = Truncate(res.Message, 400);
                         state.Files = res.Files;

@@ -653,6 +653,8 @@ app.MapGet("/api/stats", (TrackStore tracks, UploadQueue queue) =>
         Bytes = list.Sum(t => t.SourceBytes),
         Uploads = uploads.Count(u => u.Status == UploadStatus.Success),
         Failed = uploads.Count(u => u.Status == UploadStatus.Failed),
+        RateLimited = uploads.Count(u => u.Status == UploadStatus.RateLimited),
+        Skipped = uploads.Count(u => u.Status == UploadStatus.Skipped),
         Running = queue.Current?.Running ?? false
     });
 });
