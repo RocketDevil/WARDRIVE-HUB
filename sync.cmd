@@ -38,11 +38,12 @@ for /f "tokens=*" %%a in ('git rev-parse --short origin/main 2^>nul') do echo   
 echo.
 echo   Erreichbarkeit ...
 echo   ----------------------------------------
+echo   (erwartet: die beiden Codeberg-Pages-URLs 200/206,
+echo    GitHub 404 solange das Konto gesperrt ist)
 for %%U in (
   https://rocketdevil.codeberg.page/WARDRIVE-HUB/version.json
-  https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases/download/v1.0.3/WardriveHub-1.0.3.zip
-  https://rocketdevil.github.io/WARDRIVE-HUB/version.json
-  https://github.com/RocketDevil/WARDRIVE-HUB/releases/download/v1.0.3/WardriveHub-1.0.3.zip
+  https://rocketdevil.codeberg.page/WARDRIVE-HUB/WardriveHub-1.0.5.zip
+  https://github.com/RocketDevil/WARDRIVE-HUB
 ) do (
   curl -s -o nul -w "  %%U  ->  %%{http_code}\n" --max-time 25 -L %%U
 )

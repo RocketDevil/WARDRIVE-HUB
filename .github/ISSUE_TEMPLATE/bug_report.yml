@@ -15,7 +15,7 @@ body:
     attributes:
       label: Hub version
       description: Settings -> Version & Updates
-      placeholder: "1.0.3"
+      placeholder: "1.0.5"
     validations:
       required: true
 

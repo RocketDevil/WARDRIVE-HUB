@@ -9,24 +9,28 @@ REM  - self-contained publish (no .NET needed)
 REM  - ZIP for distribution
 REM  - version.json (update check) + flasher pages
 REM
-REM  Usage:  build-release.cmd 1.0.1 [release base] [version.json URL]
-REM    e.g.  build-release.cmd 1.0.1 ^
-REM             https://github.com/USER/REPO/releases/download ^
-REM             https://USER.github.io/REPO/version.json
+REM  Usage:  build-release.cmd 1.0.5 [release base] [version.json URL]
+REM    e.g.  build-release.cmd 1.0.5 ^
+REM             https://codeberg.org/USER/REPO/releases/download ^
+REM             https://USER.codeberg.page/REPO/version.json
+REM
+REM  Note: Codeberg's API truncates release assets at about 35 MB, so a
+REM  package larger than that has to be served from the pages branch
+REM  (see wardrive-hub/README.md, "Distribution & updates").
 REM ===================================================================
 
 set "VER=%~1"
 if "%VER%"=="" (
   echo.
-  echo   Usage:  build-release.cmd 1.0.0
+  echo   Usage:  build-release.cmd 1.0.5
   echo.
   pause
   exit /b 1
 )
 set "RELEASE_BASE=%~2"
-if "%RELEASE_BASE%"=="" set "RELEASE_BASE=https://github.com/USER/REPO/releases/download"
+if "%RELEASE_BASE%"=="" set "RELEASE_BASE=https://codeberg.org/USER/REPO/releases/download"
 set "PAGES_URL=%~3"
-if "%PAGES_URL%"=="" set "PAGES_URL=https://USER.github.io/REPO/version.json"
+if "%PAGES_URL%"=="" set "PAGES_URL=https://USER.codeberg.page/REPO/version.json"
 set "ZIPURL=%RELEASE_BASE%/v%VER%/WardriveHub-%VER%.zip"
 
 echo.
