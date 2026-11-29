@@ -463,7 +463,7 @@ async function updateHeat() {
 function updateStat() {
   let n = 0;
   layers.forEach(v => n += v.pts.count);
-  $('#stat').textContent = fmtNum(n) + ' Punkte in ' + layers.size + ' Tracks';
+  $('#stat').textContent = t('{0} Punkte in {1} Tracks', fmtNum(n), layers.size);
 }
 
 function fitBounds() {
@@ -536,6 +536,10 @@ if (KIND !== 'wardrive') {
     toast('Karte: ' + e.message, 'bad');
   }
 })();
+
+// Sprache beim Start uebersetzen - die applyI18n-Aufrufe weiter oben laufen
+// erst nach Datenlade-Vorgaengen, sonst bleibt die Navigation deutsch.
+applyI18n(document);
 </script>
 </body>
 </html>
