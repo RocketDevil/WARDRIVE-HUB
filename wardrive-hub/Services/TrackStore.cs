@@ -543,6 +543,12 @@ public sealed class TrackStore
         catch { _tracks = new List<TrackInfo>(); }
     }
 
+    /// <summary>Schreibt den Index auf die Platte (z.B. nach einem Upload-Job).</summary>
+    public void Save()
+    {
+        lock (_lock) SaveIndex();
+    }
+
     private void SaveIndex()
     {
         try

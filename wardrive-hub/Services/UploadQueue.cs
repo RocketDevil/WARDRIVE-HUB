@@ -131,6 +131,9 @@ public sealed class UploadQueue
             {
                 job.Running = false;
                 job.FinishedAt = DateTimeOffset.Now;
+                // Upload-Zustaende sofort auf die Platte: sonst waeren sie bei
+                // einem Absturz weg und der naechste Lauf waehlte alles nochmal.
+                try { _tracks.Save(); } catch { }
                 _gate.Release();
                 Write($"=== Auftrag {job.Id} beendet ===");
             }
