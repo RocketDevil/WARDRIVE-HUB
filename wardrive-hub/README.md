@@ -217,19 +217,16 @@ Requirement: Chrome/Edge and `https://` or `http://localhost` (Web Serial
 needs a secure context). For CP210x/CH340 the Windows driver must be
 installed; ESP32-S3 with native USB is supported by Windows out of the box.
 
-**Own repository:** `J:\PURE UPLOADER\wardrive-flasher` is the standalone
-variant (only HTML/CSS/JS + vendored `esptool-js`), ready for GitHub Pages.
-Push it:
+**Standalone variant:** `wardrive-flasher\` contains only HTML/CSS/JS plus the
+vendored `esptool-js`, so it can be served as a static site without the hub.
+It is published from the **pages branch** to Codeberg Pages - push it with:
 
 ```
-cd J:\PURE UPLOADER\wardrive-flasher
-git init
-git add .
-git commit -m "PURE Flasher: MeshCore/Meshtastic/ESP32 im Browser"
-gh repo create pure-flasher --public --source=. --push
+sync.cmd
 ```
 
-Then set *Pages* to *Deploy from a branch* in the repository settings.
+which sends `main` and `pages` to both forges and prints the status of the
+live URLs.
 
 ## Favorites upload (multi-file)
 
@@ -252,7 +249,7 @@ Stored in `data\config.json` under `favorites`.
 
 ## User interface
 
-Four pages plus the flasher, all with **DE/EN language switch**:
+Five pages plus the flasher, all with **DE/EN language switch**:
 
 * The language **follows the system language** of the browser automatically.
   The `DE | EN` switch in the header overrides it permanently (localStorage).
@@ -264,6 +261,23 @@ Four pages plus the flasher, all with **DE/EN language switch**:
 * **Map** - tracks, heatmap, aircraft and mesh nodes depending on the kind.
 * **Cells** - cell helper (see below).
 * **Flasher** - flash firmware.
+
+### Uploader track list
+
+One row = one track, with its point/row counts and how many targets already
+have it. The four buttons act on the **selection**, not on the order:
+
+| Button | Effect |
+|---|---|
+| *All* / *None* | select or clear every row |
+| *Not uploaded* | select everything that is not fully uploaded to the chosen targets |
+| *Merge* | merge the selected tracks into one CSV |
+
+*Hide already uploaded* is an opt-in checkbox: it removes the finished rows
+from the view (the selection is kept, the counter shows *selected / visible*).
+The state is stored in the browser, so it stays on between visits. It follows
+the target selection - with a target picked, "done" means *that* target has
+the track.
 
 ### Multi-file upload
 
@@ -353,7 +367,18 @@ Taken over:
   `sig = HMAC-SHA256(apiKey, nonce + data)` as hex
 * **Retry**: 3 attempts, backoff 2/4/8 s on 5xx and network errors,
   `409 sequence_conflict` is repeated with the same bytes, never on 4xx
-* **Silent drop**: a `200 {"ok":true}` without any counter counts as an error
+* **Rate limit**: on `429` the pause the server asks for is parsed from the
+  answer (`retry_after`, "wait 44s", "Try again in 4 seconds") and honoured
+  before the next attempt - the result is reported as *rate limited*, not as
+  a failed upload
+* **Duplicate**: `409 duplicate_upload` means the bytes are already on the
+  server. That is reported as *skipped*, and the request is never sent twice
+  (an `HttpRequestMessage` is single-use)
+* **Silent drop**: a `200 {"ok":true}` without any counter counts as an error.
+  `202 {"queued":true,"poll_url":...}` is an acceptance - the service puts the
+  file in a queue and answers later
+* **Pacing**: every target has a minimum distance between requests (WDGWars
+  1.5 s, well below its 60/min limit), and each attempt builds a fresh request
 * **Aircraft records**: `icao` (6 hex, upper), `callsign`, `lat`, `lon`,
   `alt_ft`, `speed_kt`, `heading`, `first_seen`, `type` = `ADSB`
 * **Mesh records**: `node_id` (8-16 hex, lower), `node_type`, `name`, `lat`,
@@ -390,9 +415,9 @@ to the browser (the UI only shows "saved") and it is excluded by `.gitignore`.
 ### Build a release
 
 ```
-build-release.cmd 1.0.1 ^
-  https://github.com/<user>/<repo>/releases/download ^
-  https://<user>.github.io/<repo>/version.json
+build-release.cmd 1.0.5 ^
+  https://codeberg.org/<user>/<repo>/releases/download ^
+  https://<user>.codeberg.page/<repo>/version.json
 ```
 
 Argument 2 is the base under which the releases live (the ZIP goes there),
@@ -405,25 +430,31 @@ Created in `release\`:
 | File | Content |
 |------|---------|
 | `WardriveHub\` | the whole program folder (self-contained, no .NET needed) |
-| `WardriveHub-1.0.1.zip` | update package (about 44 MB) |
+| `WardriveHub-1.0.5.zip` | update package (about 44 MB) |
 | `version.json` | version file for the update check |
 
 The version is stamped during the publish (`-p:Version=...`), the `.csproj`
 stays untouched. Runtime data (credentials, tracks, budget) is **not** in the
 ZIP - it lives in the data folder and survives the update.
 
+> **Note:** Codeberg's API truncates release assets at about 35 MB, so the
+> 43.6 MB package cannot be attached to a release through the API. This
+> project therefore serves the ZIP from the **pages branch** and points
+> `version.json` at it. The *Source code (ZIP)* entries on the release page
+> are the repository archive, not the program.
+
 ### Set up the update check
 
-The version file normally sits next to the flasher on GitHub Pages:
+The version file sits next to the flasher on Codeberg Pages:
 
 ```
-https://<user>.github.io/<repo>/version.json
+https://<user>.codeberg.page/<repo>/version.json
 ```
 
 Content:
 
 ```json
-{ "version": "1.0.1", "url": "https://github.com/<user>/<repo>/releases/download/v1.0.1/WardriveHub-1.0.1.zip", "notes": "..." }
+{ "version": "1.0.5", "url": "https://<user>.codeberg.page/<repo>/WardriveHub-1.0.5.zip", "notes": "..." }
 ```
 
 Enter this URL in **Settings -> Version & Updates -> Update URL** and *Save*.
@@ -431,7 +462,7 @@ From then on the hub checks the version on every page load (cache 10 min) and
 shows a banner at the top:
 
 ```
-UPDATE AVAILABLE   1.0.1 is available - installed: 1.0.0   [Install & restart] [manual] [X]
+UPDATE AVAILABLE   1.0.5 is available - installed: 1.0.4   [Install & restart] [manual] [X]
 ```
 
 * **Install & restart** - loads the ZIP, puts it into `data\update\stage`,
@@ -443,14 +474,18 @@ The check runs server side (`GET /api/update/check`), so the browser does not
 have to load the version file itself. Without an update URL nothing happens
 (the *Check for update* button reports an error).
 
-### GitHub Pages
+Version numbers are compared segment by segment (`1.0.5` > `1.0.4`), so every
+new release needs a **higher** number - republishing the same number is never
+offered as an update.
 
-`wardrive-flasher\` is a standalone static page (flasher + `version.json`). Set
-the repository to *Settings -> Pages -> Deploy from a branch*, `.nojekyll` is
-included. The flasher runs completely in the browser (Web Serial) - no
+### Pages
+
+`wardrive-flasher\` is a standalone static page (flasher + `version.json`) and
+is published to the **pages branch**, which Codeberg Pages serves. `.nojekyll`
+is included. The flasher runs completely in the browser (Web Serial) - no
 installation, no Python.
 
-The hub itself does **not** run on GitHub Pages: `api.wigle.net`,
+The hub itself does **not** run on Pages: `api.wigle.net`,
 `wdgwars.pl`, `wardrift.net`, `api.beacondb.net` and `t0stbrot.net` send no
 `Access-Control-Allow-Origin`, a pure browser uploader would be blocked
 there. The hub therefore stays local (or on your own server) and performs
@@ -508,5 +543,6 @@ the data lives in `data\` next to it and does not move to `%APPDATA%`.
 | `POST /api/upload` | start a job (`kind: wardrive \| adsb \| mesh`) |
 | `GET /api/upload/status` | progress + log |
 | `GET /api/version` | installed version, data path, update URL |
+| `GET /api/stats` | counts: tracks, points, rows, bytes, uploads, failed, rateLimited, skipped, running |
 | `GET /api/update/check` | check the version file (`?force=true` without cache) |
 | `POST /api/update/apply` | download the update, replace the files, restart |

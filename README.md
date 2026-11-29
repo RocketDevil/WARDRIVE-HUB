@@ -22,8 +22,14 @@ and a built-in update mechanism.
 |---|---|
 | **Codeberg** (current home) | <https://codeberg.org/RocketDevil/WARDRIVE-HUB> |
 | Flasher (live) | <https://rocketdevil.codeberg.page/WARDRIVE-HUB/> |
-| Release download | <https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases> |
-| GitHub (mirror) | <https://github.com/RocketDevil/WARDRIVE-HUB> |
+| **Download (ZIP)** | <https://rocketdevil.codeberg.page/WARDRIVE-HUB/WardriveHub-1.0.5.zip> |
+| Release notes | <https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases> |
+| GitHub (mirror) | <https://github.com/RocketDevil/WARDRIVE-HUB> - currently blocked, the account is suspended |
+
+The ZIP lives on **Codeberg Pages**, not on the release page: Codeberg's API
+truncates release assets at about 35 MB and the package is 43.6 MB. The
+*Source code (ZIP)* / *TAR.GZ* entries on the release page are the automatic
+archive of the repository, not the program.
 
 ---
 
@@ -41,13 +47,13 @@ and a built-in update mechanism.
 
 ## Quick start
 
-**1. Download** the latest release (self-contained, no .NET required):
-<https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases>
+**1. Download** the package (self-contained, no .NET required):
+<https://rocketdevil.codeberg.page/WARDRIVE-HUB/WardriveHub-1.0.5.zip>
 
 **2. Run** it:
 
 ```
-WardriveHub-1.0.3.zip -> extract -> run.cmd
+WardriveHub-1.0.5.zip -> extract -> run.cmd
 ```
 
 The browser opens at <http://localhost:8787>.
@@ -67,7 +73,7 @@ For access from your phone on the same network, use `run-lan.cmd` and open
 |---|---|
 | [`wardrive-hub/`](wardrive-hub/) | The hub itself - ASP.NET Core 8, no external packages. Import, map, uploader, settings, flasher page, cell helper for t0stbrot.net. |
 | [`wardrive-flasher/`](wardrive-flasher/) | The standalone flasher that is published to the pages branch. Flashes MeshCore, Meshtastic and any ESP32 via Web Serial - no Python, no esptool, nothing installed. |
-| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Publishes the flasher to GitHub Pages on every push. |
+| [`sync.cmd`](sync.cmd) | Pushes `main` and `pages` to both forges and prints the status of the live URLs. |
 
 Detailed documentation:
 
@@ -97,11 +103,11 @@ Detailed documentation:
 * MeshCore, Meshtastic and plain ESP32 binaries, correct offsets per file
 * Chip detection, progress bar, erase-before-flash option
 * Works in Chrome/Edge over Web Serial - the firmware never leaves the machine
-* DE/EN language switch, also on the GitHub Pages version
+* DE/EN language switch, also on the Codeberg Pages version
 
 **Updates**
 * The hub checks a `version.json` and shows an update banner on every page
-* *Install & restart* downloads the release, swaps the program files and
+* *Install & restart* downloads the ZIP, swaps the program files and
   restarts - your credentials and tracks are never touched
 
 ---
@@ -112,7 +118,7 @@ The upload services (`api.wigle.net`, `wdgwars.pl`, `wardrift.net`,
 `api.beacondb.net`, `t0stbrot.net`) do not send `Access-Control-Allow-Origin`,
 so a pure browser uploader is blocked by CORS. The hub therefore runs on your
 own machine and performs the uploads server side. Only the flasher and the
-version file are hosted on GitHub Pages.
+version file are hosted on Codeberg Pages.
 
 ## Where your data lives
 
@@ -130,7 +136,7 @@ Something broken, or something missing? Both are welcome.
 * **Got an idea to add to the hub?** Use the *feature request* template and send it in too.
 
 Both are two clicks on the "New issue" button:
-<https://github.com/RocketDevil/WARDRIVE-HUB/issues/new/choose>
+<https://codeberg.org/RocketDevil/WARDRIVE-HUB/issues/new/choose>
 
 The templates ask for the things that actually help:
 
@@ -148,11 +154,12 @@ Pull requests are welcome too - [CONTRIBUTING.md](CONTRIBUTING.md) has the
 details and the checklist.
 
 **Two forges:** the project lives on Codeberg and is mirrored to GitHub. The
-issues and pull requests can go to either one, but Codeberg is the primary
-home while the GitHub account is not available.
+issues and pull requests should go to Codeberg - the GitHub account is
+currently suspended, so anything sent there is not seen.
 
 `sync.cmd` pushes both branches (`main` and `pages`) to both forges and prints
-the status of the four live URLs - the mirrors never drift apart.
+the status of the live URLs. The GitHub side fails until the account is
+restored; nothing is lost, the mirror catches up with the next run.
 
 ## License
 

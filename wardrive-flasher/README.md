@@ -62,7 +62,7 @@ the hub should be running.
 
 * Chrome or Edge (desktop) - Web Serial is not supported by Firefox/Safari
 * `https://` or `http://localhost` - Web Serial needs a secure context.
-  On GitHub Pages that is automatically fulfilled.
+  On Codeberg Pages that is automatically fulfilled.
 * Windows driver for CP210x (Silicon Labs) resp. CH340/CH9102 (WCH).
   ESP32-S3/C3 with native USB come with Windows.
 
@@ -78,18 +78,18 @@ python -m http.server 8080
 # then open http://localhost:8080
 ```
 
-## On GitHub Pages
+## On Codeberg Pages
 
-Set the repository under *Settings -> Pages* to *Deploy from a branch*
-(`main` / root). The file `.nojekyll` is already included so that the `lib/`
-files are not touched by Jekyll.
+The flasher is published from the **pages branch**, which Codeberg Pages
+serves directly. `.nojekyll` is included so the `lib/` files are not touched.
+Push both branches with `sync.cmd` from the repository root.
 
 ## Hub version (`version.json`)
 
 Next to `index.html` there is a `version.json`:
 
 ```json
-{ "version": "1.0.1", "url": "https://github.com/<user>/<repo>/releases/download/v1.0.1/WardriveHub-1.0.1.zip", "notes": "..." }
+{ "version": "1.0.5", "url": "https://rocketdevil.codeberg.page/WARDRIVE-HUB/WardriveHub-1.0.5.zip", "notes": "..." }
 ```
 
 The flasher page loads it on startup and shows the current hub version with a

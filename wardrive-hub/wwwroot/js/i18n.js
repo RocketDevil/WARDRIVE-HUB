@@ -143,6 +143,12 @@ const I18N = {
   'Alle': 'All',
   'Keiner': 'None',
   'Nicht hochgeladen': 'Not uploaded',
+  'Bereits hochgeladene ausblenden': 'Hide already uploaded',
+  '{0}x hochgeladen': '{0}x uploaded',
+  '{0} gewaehlt · {1} sichtbar': '{0} selected · {1} shown',
+  'Fuer alle ausgewaehlten Ziele bereits hochgeladen - nichts zu tun.':
+    'Already uploaded to every selected target - nothing to do.',
+  'Archiv': 'Archive',
   'Zusammenfuehren': 'Merge',
   'Einpassen': 'Fit',
   'lade Zellmessungen ...': 'loading cell measurements ...',

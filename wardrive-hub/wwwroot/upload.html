@@ -112,6 +112,9 @@
         <button class="btn ghost sm" id="btn-fresh">Nicht hochgeladen</button>
         <button class="btn sm" id="btn-merge" title="Auswahl zu einer CSV zusammenfuehren">Zusammenfuehren</button>
       </div>
+      <label class="chk" style="margin-bottom:10px" title="Blendet Tracks aus, die fuer alle ausgewaehlten Ziele schon hochgeladen sind">
+        <input type="checkbox" id="chk-hide-done"> Bereits hochgeladene ausblenden
+      </label>
       <div id="tracks" class="tlist" style="max-height:420px; overflow:auto"></div>
     </div>
 
@@ -184,7 +187,11 @@
 <script>
 const $ = s => document.querySelector(s);
 let targets = [], tracks = [];
-const selTargets = new Set(), selTracks = new Set();
+const selTargets = new Set();
+// bewusst "let": die Schaltflaechen ersetzen die Auswahl (frueher "const" ->
+// "Assignment to constant variable", die Klicks sind still ins Leere gelaufen)
+let selTracks = new Set();
+let wasRunning = false;
 const homeByName = {};
 const KIND = currentKind();
 
@@ -212,6 +219,8 @@ function renderTargets(container, counter) {
   container.querySelectorAll('input[type=checkbox]').forEach(cb => {
     cb.addEventListener('change', () => {
       if (cb.checked) selTargets.add(cb.value); else selTargets.delete(cb.value);
+      // trackDone() haengt an der Zielauswahl - der Filter muss mitziehen.
+      if (typeof renderTracks === 'function') renderTracks();
       updateCount();
     });
   });
@@ -220,12 +229,62 @@ function renderTargets(container, counter) {
 
 function updateCount() {
   $('#tgt-count').textContent = t('{0} gewaehlt', selTargets.size);
-  $('#trk-count').textContent = t('{0} gewaehlt', selTracks.size);
+  const visible = document.querySelectorAll('#tracks .titem').length;
+  $('#trk-count').textContent = $('#chk-hide-done').checked
+    ? t('{0} gewaehlt · {1} sichtbar', selTracks.size, visible)
+    : t('{0} gewaehlt', selTracks.size);
   const c2 = $('#tgt-count2');
   if (c2) c2.textContent = t('{0} gewaehlt', selTargets.size);
   $('#btn-start').disabled = selTargets.size === 0 || selTracks.size === 0;
   const b2 = $('#btn-start2');
   if (b2) b2.disabled = selTargets.size === 0;
+}
+
+// ---------------------------------------------------------- Track-Liste
+
+/**
+ * Ein Track gilt als fertig, wenn er fuer alle ausgewaehlten Ziele schon
+ * "Success" hat - ohne Zielauswahl: wenn alles, was je rausging, Success war.
+ * Genau die Gegenstoere zur Schaltflaeche "Nicht hochgeladen".
+ */
+function trackDone(t) {
+  const ups = t.uploads || {};
+  const ids = selTargets.size ? [...selTargets] : Object.keys(ups);
+  if (!ids.length) return false;
+  return ids.every(id => ups[id] && ups[id].status === 'Success');
+}
+
+function renderTracks() {
+  const box = $('#tracks');
+  if (!box) return;
+  const hide = $('#chk-hide-done').checked;
+  const list = tracks.filter(t => !(hide && trackDone(t)));
+  box.innerHTML = !tracks.length
+    ? '<div class="muted small">Keine Tracks - erst im Dashboard importieren.</div>'
+    : (list.length ? list.map(tr => {
+      const done = Object.values(tr.uploads || {}).filter(u => u.status === 'Success').length;
+      // Vorsicht: der Parameter darf nicht "t" heihen - das schattiert die
+      // i18n-Funktion t() und wirft "t is not a function".
+      return `<label class="titem" data-id="${tr.id}">
+        <input type="checkbox" value="${tr.id}" ${selTracks.has(tr.id) ? 'checked' : ''}>
+        <span class="ti"><b>${esc(tr.name)}</b>
+          <span>${fmtNum(tr.pointCount)} Punkte &middot; ${fmtNum(tr.rowCount)} Zeilen &middot; ${esc(tr.format)}
+          ${done ? ` &middot; <span class="tag ok">${t('{0}x hochgeladen', done)}</span>` : ''}
+          ${tr.sourceStillExists ? '' : ' &middot; <span class="tag">Archiv</span>'}</span></span>
+      </label>`;
+    }).join('')
+      : '<div class="muted small">Fuer alle ausgewaehlten Ziele bereits hochgeladen - nichts zu tun.</div>');
+
+  box.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) selTracks.add(cb.value); else selTracks.delete(cb.value);
+      updateCount();
+    });
+  });
+  // Die Liste wird spaeter neu gebaut (Filter, Zielwechsel) - dann muss die
+  // Sprache sofort mitkommen, nicht erst beim naechsten 2-s-Takt.
+  try { applyI18n(box); } catch (e) { }
+  updateCount();
 }
 
 // --------------------------------------------------------- Favoriten
@@ -401,24 +460,7 @@ async function load() {
     renderTargets($('#targets'), 'tgt-count');
     renderFavoritePickers();
     loadFavorites();
-    $('#tracks').innerHTML = tracks.length ? tracks.map(t => {
-      const done = Object.values(t.uploads || {}).filter(u => u.status === 'Success').length;
-      return `<label class="titem" data-id="${t.id}">
-        <input type="checkbox" value="${t.id}">
-        <span class="ti"><b>${esc(t.name)}</b>
-          <span>${fmtNum(t.pointCount)} Punkte &middot; ${fmtNum(t.rowCount)} Zeilen &middot; ${esc(t.format)}
-          ${done ? ` &middot; <span class="tag ok">${done}x hochgeladen</span>` : ''}
-          ${t.sourceStillExists ? '' : ' &middot; <span class="tag">Archiv</span>'}</span></span>
-      </label>`;
-    }).join('') : '<div class="muted small">Keine Tracks - erst im Dashboard importieren.</div>';
-
-    $('#tracks').querySelectorAll('input[type=checkbox]').forEach(cb => {
-      cb.addEventListener('change', () => {
-        if (cb.checked) selTracks.add(cb.value); else selTracks.delete(cb.value);
-        updateCount();
-      });
-    });
-  } else {
+    renderTracks();
     renderTargets($('#targets2'), 'tgt-count2');
     renderFavoritePickers();
     loadFavorites();
@@ -505,9 +547,17 @@ $('#btn-none').addEventListener('click', () => {
   updateCount();
 });
 $('#btn-fresh').addEventListener('click', () => {
-  selTracks = new Set(tracks.filter(t => !Object.values(t.uploads || {}).some(u => u.status === 'Success')).map(t => t.id));
+  selTracks = new Set(tracks.filter(t => !trackDone(t)).map(t => t.id));
   $('#tracks').querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = selTracks.has(cb.value));
   updateCount();
+});
+
+// Opt-in: schon hochgeladene Tracks aus der Liste ausblenden. Auswahl bleibt
+// erhalten, nur die Anzeige aendert sich - deshalb auch der Zaehler oben.
+$('#chk-hide-done').checked = localStorage.getItem('hideUploaded') === '1';
+$('#chk-hide-done').addEventListener('change', () => {
+  localStorage.setItem('hideUploaded', $('#chk-hide-done').checked ? '1' : '0');
+  renderTracks();
 });
 
 $('#btn-merge').addEventListener('click', async () => {
@@ -583,6 +633,15 @@ async function poll() {
         <td class="small muted">${esc(i.message || '')}</td>
       </tr>`).join('');
   }
+
+  // Job vorbei -> Track-Liste neu einlesen, damit "Nx hochgeladen" und der
+  // Ausblend-Filter den frischen Stand zeigen. Nur beim Umschalten, sonst
+  // wuerde alle 2 s neu geladen.
+  const running = !!(cur && cur.running);
+  if (KIND === 'wardrive' && wasRunning && !running) {
+    load().then(() => applyI18n(document));
+  }
+  wasRunning = running;
 }
 
 renderKindBar('kindbar');
