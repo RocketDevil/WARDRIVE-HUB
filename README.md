@@ -96,6 +96,9 @@ Detailed documentation:
   WarDrivingMapper, wardriving.cc, OpenWardrive and more
 * Per-target format, credentials and options, credential test button
 * Multi-file upload, favorites, CSV merge, daily budget and credit tracking
+* **Converter**: turn a `.jsonl` (one JSON object per line) into any target
+  payload - pick the format, pick the target, the page shows green when the
+  API key is stored and red with a link to the settings when it is missing
 * Limits are enforced exactly like the services do: 9 MB per file, 180 000
   rows, 240 MB per account and UTC day
 

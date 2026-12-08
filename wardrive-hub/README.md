@@ -258,9 +258,43 @@ Five pages plus the flasher, all with **DE/EN language switch**:
   **Full Dash** (all three kinds side by side in three columns: key figures,
   source, records and targets per kind).
 * **Uploader** - pick targets and tracks, favorites upload, multi-file upload.
+* **Converter** - turn a `.jsonl` into any upload payload and send it (below).
 * **Map** - tracks, heatmap, aircraft and mesh nodes depending on the kind.
 * **Cells** - cell helper (see below).
 * **Flasher** - flash firmware.
+
+### Converter (jsonl -> any target)
+
+The **Converter** page reads a line-based JSON file (`.jsonl` / `.ndjson` /
+`.jsonl.gz`, one JSON object per line) and turns it into the payload of a
+target:
+
+1. Drop the file (or pick it).
+2. **Convert to** - what the *download* should contain: WiGLE 1.6 / v1 CSV,
+   OpenCellID CSV or the JSON of beaconDB, THUGS(red), WarDrivingMapper or
+   wardriving.cc. On **upload** this choice is not needed: the hub builds the
+   format the chosen target expects.
+3. **Upload to** - the target list, with a **green dot** when the API key is
+   stored and a **red dot** plus a link to *Settings* when it is missing.
+4. *Convert & download* saves the file, *Convert & upload* imports it as a
+   track and starts a normal upload job (progress in the uploader).
+
+Field names are matched through an alias table, so the usual spellings work
+without configuration: `mac`/`bssid`/`macAddress`, `ssid`/`networkName`,
+`rssi`/`signal`/`dbm`, `lat`/`latitude`, `lon`/`lng`/`longitude`,
+`ts`/`time`/`timestamp`/`firstSeen`. Epoch seconds and milliseconds are
+converted, and channel/frequency are derived from each other when only one
+is present. Rows without a position are discarded and counted - WDGWars
+needs a coordinate for every row.
+
+Backend: `Services/JsonlReader.cs` maps the lines onto the canonical
+`Observation` (reusing the normalizers from `CsvParser`), and
+`POST /api/convert` either streams the payload (`mode=download`) or imports
+the track and starts the job (`mode=upload`).
+
+For people who upload by hand there is the standalone script
+[`tools/jsonl-zu-wigle.ps1`](../tools/jsonl-zu-wigle.ps1) - same conversion,
+no hub needed, splits the result into 9 MB / 180,000 row parts.
 
 ### Uploader track list
 
@@ -544,5 +578,6 @@ the data lives in `data\` next to it and does not move to `%APPDATA%`.
 | `GET /api/upload/status` | progress + log |
 | `GET /api/version` | installed version, data path, update URL |
 | `GET /api/stats` | counts: tracks, points, rows, bytes, uploads, failed, rateLimited, skipped, running |
+| `POST /api/convert` | jsonl -> payload: `mode=download` streams it, `mode=upload` imports and uploads |
 | `GET /api/update/check` | check the version file (`?force=true` without cache) |
 | `POST /api/update/apply` | download the update, replace the files, restart |
