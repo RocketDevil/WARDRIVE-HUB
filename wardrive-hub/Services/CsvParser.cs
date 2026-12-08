@@ -44,7 +44,9 @@ public enum SourceFormat
     Unknown,
     Wigle16,
     Wigle1,
-    Generic
+    Generic,
+    /// <summary>One JSON object per line (.jsonl / .ndjson), read by <see cref="JsonlReader"/>.</summary>
+    Jsonl
 }
 
 public sealed class ParsedCsv

@@ -1,0 +1,249 @@
+﻿<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Converter &middot; PURE UPLOADER HUB</title>
+  <link rel="stylesheet" href="css/hub.css">
+</head>
+<body>
+  <header class="top">
+    <div class="logo"></div>
+    <div class="brand">
+      <h1>CONVERTER</h1>
+      <div class="sub">JSONL einlesen &middot; umwandeln &middot; hochladen</div>
+    </div>
+    <nav class="tabs">
+      <a href="index.html">Dashboard</a>
+      <a href="upload.html">Uploader</a>
+      <a href="convert.html">Converter</a>
+      <a href="map.html">Karte</a>
+      <a href="zellen.html">Zellen</a>
+      <a href="settings.html">Einstellungen</a>
+      <a href="flasher.html">Flasher</a>
+    </nav>
+    <div id="langbar"></div>
+  </header>
+
+  <main class="grid">
+
+    <div class="card col-6">
+      <h2>1 &middot; Datei</h2>
+      <div id="drop" class="dropzone">
+        <div class="dz-text">
+          <b>JSONL hierher ziehen</b>
+          <span class="muted small">.jsonl / .ndjson / .jsonl.gz &middot; eine JSON-Zeile pro Messung</span>
+        </div>
+        <input type="file" id="file" accept=".jsonl,.ndjson,.gz,.json" hidden>
+      </div>
+      <div class="kv2" id="fileinfo" style="margin-top:10px">
+        <span class="k">Datei</span><span class="v" id="fi-name">-</span>
+        <span class="k">Groesse</span><span class="v" id="fi-size">-</span>
+      </div>
+      <p class="muted small" style="margin-top:10px">
+        Erkannt werden die ueblichen Felder: <code>mac</code>/<code>bssid</code>,
+        <code>ssid</code>, <code>rssi</code>/<code>signal</code>, <code>lat</code>/<code>latitude</code>,
+        <code>lon</code>/<code>lng</code>, <code>ts</code>/<code>timestamp</code>. Ohne Position
+        verworfene Zeilen werden beim Umwandeln mitgezaehlt.
+      </p>
+    </div>
+
+    <div class="card col-6">
+      <h2>2 &middot; Umwandeln</h2>
+
+      <label class="fld">
+        <span>Convert to</span>
+        <select id="fmt">
+          <option value="Wigle16" selected>WiGLE 1.6 CSV (kanonisch)</option>
+          <option value="Wigle1">WiGLE v1 CSV (alt)</option>
+          <option value="CellId">OpenCellID CSV (Zellen)</option>
+          <option value="BeaconDb">beaconDB JSON</option>
+          <option value="Thugs">THUGS(red) JSON</option>
+          <option value="Wdm">WarDrivingMapper JSON</option>
+          <option value="Wdcc">wardriving.cc JSON</option>
+        </select>
+      </label>
+      <p class="muted small" id="fmt-hint" style="margin-top:6px">
+        Gilt fuer den Download. Beim Upload baut der Hub das Format automatisch
+        passend zum gewaehlten Ziel.
+      </p>
+
+      <label class="fld" style="margin-top:14px">
+        <span>Upload to</span>
+        <select id="tgt"></select>
+      </label>
+
+      <div class="keyrow">
+        <span class="dot" id="keydot"></span>
+        <span class="muted small" id="keytext">-</span>
+        <a class="actlink" href="settings.html" id="keylink" style="margin-left:auto">API keys eintragen</a>
+      </div>
+    </div>
+
+    <div class="card col-12 amber">
+      <h2>3 &middot; Start</h2>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn" id="btn-dl">Convert &amp; download</button>
+        <button class="btn" id="btn-up">Convert &amp; upload</button>
+      </div>
+      <div class="sep"></div>
+      <div class="console" id="log" style="max-height:240px"></div>
+    </div>
+
+  </main>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/hub.js"></script>
+  <script>
+    const $ = s => document.querySelector(s);
+    const FORMATS = ['Wigle16', 'Wigle1', 'CellId', 'BeaconDb', 'Thugs', 'Wdm', 'Wdcc'];
+    let picked = null;      // { name, size, blob }
+    let targets = [];
+
+    function log(msg, cls) {
+      const box = $('#log');
+      const line = document.createElement('div');
+      line.className = cls || 'info';
+      line.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // ------------------------------------------------------------ file
+    function accept(file) {
+      if (!file) return;
+      const ok = /\.(jsonl|ndjson|json|gz)$/i.test(file.name);
+      if (!ok) { log(t('Nicht unterstuetzter Dateityp: ') + file.name, 'error'); return; }
+      picked = { name: file.name, size: file.size, blob: file };
+      $('#fi-name').textContent = file.name;
+      $('#fi-size').textContent = fmtBytes(file.size);
+      log(t('Datei gewaehlt: ') + file.name + ' (' + fmtBytes(file.size) + ')', 'ok');
+      updateButtons();
+    }
+
+    $('#drop').addEventListener('click', () => $('#file').click());
+    $('#file').addEventListener('change', e => accept(e.target.files[0]));
+    ['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => {
+      e.preventDefault(); $('#drop').classList.add('over');
+    }));
+    ['dragleave', 'drop'].forEach(ev => $('#drop').addEventListener(ev, e => {
+      e.preventDefault(); $('#drop').classList.remove('over');
+    }));
+    $('#drop').addEventListener('drop', e => accept(e.dataTransfer.files[0]));
+
+    // ---------------------------------------------------------- targets
+    // green dot = credentials saved, red dot = missing
+    function renderTargets(list) {
+      targets = list;
+      const sel = $('#tgt');
+      const keep = sel.value;
+      sel.innerHTML = list.map(t2 => {
+        const secrets = (t2.credentials || []).filter(c => c.secret);
+        const hasAll = secrets.length === 0 || secrets.every(c => c.hasValue);
+        const cls = t2.unavailable ? 'off' : (hasAll ? 'on' : 'missing');
+        const label = t2.name + (t2.unavailable ? t(' (deaktiviert)') : (hasAll ? '' : t(' - Key fehlt')));
+        const mark = t2.unavailable ? '○ ' : (hasAll ? '● ' : '○ ');
+        return `<option value="${esc(t2.id)}" class="${cls}" ${t2.unavailable ? 'disabled' : ''}>${mark}${esc(label)}</option>`;
+      }).join('');
+      if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+      updateKeyState();
+    }
+
+    function updateKeyState() {
+      const spec = targets.find(x => x.id === $('#tgt').value);
+      const dot = $('#keydot'), text = $('#keytext'), link = $('#keylink');
+      if (!spec) { dot.className = 'dot'; text.textContent = '-'; return; }
+      const secrets = (spec.credentials || []).filter(c => c.secret);
+      const hasAll = secrets.length === 0 || secrets.every(c => c.hasValue);
+      if (spec.unavailable) {
+        dot.className = 'dot warn'; text.textContent = t('Ziel derzeit nicht verfuegbar');
+        link.style.display = 'none';
+      } else if (hasAll) {
+        dot.className = 'dot on'; text.textContent = t('API-Key hinterlegt');
+        link.style.display = 'none';
+      } else {
+        dot.className = 'dot bad';
+        text.textContent = t('API-Key fehlt: ') + secrets.filter(c => !c.hasValue).map(c => c.label).join(', ');
+        link.style.display = '';
+      }
+      updateButtons();
+    }
+    $('#tgt').addEventListener('change', updateKeyState);
+
+    function updateButtons() {
+      const hasFile = !!picked;
+      const spec = targets.find(x => x.id === $('#tgt').value);
+      const secrets = spec ? (spec.credentials || []).filter(c => c.secret) : [];
+      const keyOk = !spec || spec.unavailable || secrets.length === 0 || secrets.every(c => c.hasValue);
+      $('#btn-dl').disabled = !hasFile;
+      $('#btn-up').disabled = !hasFile || !spec || spec.unavailable || !keyOk;
+    }
+
+    // ---------------------------------------------------------- convert
+    async function send(mode) {
+      if (!picked) { log(t('Erst eine Datei waehlen'), 'warn'); return; }
+      const fmt = $('#fmt').value;
+      const tgt = $('#tgt').value;
+
+      if (mode === 'upload' && !tgt) { log(t('Kein Ziel gewaehlt'), 'warn'); return; }
+
+      const btn = mode === 'upload' ? $('#btn-up') : $('#btn-dl');
+      btn.disabled = true;
+      log(mode === 'upload'
+        ? ('Konvertiere und lade hoch nach ' + (targets.find(t => t.id === tgt) || {}).name + ' ...')
+        : ('Konvertiere nach ' + fmt + ' ...'));
+
+      try {
+        const fd = new FormData();
+        fd.append('file', picked.blob, picked.name);
+        fd.append('format', fmt);
+        fd.append('mode', mode);
+        if (mode === 'upload') fd.append('target', tgt);
+
+        const r = await fetch('/api/convert', { method: 'POST', body: fd });
+
+        if (mode === 'upload') {
+          if (!r.ok) throw new Error((await r.json()).error || ('HTTP ' + r.status));
+          const j = await r.json();
+          log(t('Track angelegt: ') + j.trackId + '  (' + j.rows + ' Zeilen)', 'ok');
+          if (j.note) log(t('Hinweis: ') + j.note, 'warn');
+          log(t('Auftrag gestartet - Fortschritt im Uploader'), 'ok');
+          const job = j.job;
+          if (job && job.items && job.items[0]) log(t('Ergebnis: ') + job.items[0].target + ' -> ' + job.items[0].status + '  ' + (job.items[0].message || ''), job.items[0].status === 'Failed' ? 'error' : 'info');
+        } else {
+          if (!r.ok) throw new Error((await r.json()).error || ('HTTP ' + r.status));
+          const blob = await r.blob();
+          const cd = r.headers.get('Content-Disposition') || '';
+          const m = /filename="([^"]+)"/.exec(cd);
+          const name = m ? m[1] : ('converted.' + (fmt === 'BeaconDb' || fmt === 'Thugs' || fmt === 'Wdm' || fmt === 'Wdcc' ? 'json' : 'csv'));
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+          log(t('Fertig: ') + name + ' (' + fmtBytes(blob.size) + ') heruntergeladen', 'ok');
+        }
+      } catch (e) {
+        log(t('Fehler: ') + e.message, 'error');
+      } finally {
+        updateButtons();
+      }
+    }
+
+    $('#btn-dl').addEventListener('click', () => send('download'));
+    $('#btn-up').addEventListener('click', () => send('upload'));
+
+    // ------------------------------------------------------------- init
+    async function init() {
+      log(t('Bereit - Datei hierher ziehen'));
+      try {
+        const list = await api('/api/targets');
+        renderTargets(list);
+      } catch (e) { log(t('Ziele konnten nicht geladen werden: ') + e.message, 'error'); }
+      applyI18n(document);
+    }
+    setupLangSwitch('langbar');
+    init();
+  </script>
+</body>
+</html>

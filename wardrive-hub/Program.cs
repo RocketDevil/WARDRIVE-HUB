@@ -721,4 +721,98 @@ if (settings.Get().AutoImportOnStart)
     });
 }
 
+// ------------------------------------------------------------- converter
+// Reads a .jsonl/.ndjson file (one JSON object per line), maps it onto the
+// canonical observations and either hands the converted file back or imports
+// it as a track and starts a regular upload job for it.
+app.MapPost("/api/convert", async (HttpContext http, HttpRequest request, TrackStore tracks, UploadQueue queue, SettingsStore settings) =>
+{
+    if (!request.HasFormContentType) return Results.BadRequest(new { error = "kein multipart-Formular" });
+
+    var form = await request.ReadFormAsync();
+    var file = form.Files.FirstOrDefault();
+    if (file is null || file.Length == 0) return Results.BadRequest(new { error = "keine Datei" });
+
+    var mode = form["mode"].ToString();          // "download" (default) | "upload"
+    var format = form["format"].ToString();      // payload format for download
+    var target = form["target"].ToString();      // upload target for mode=upload
+
+    // ---- read the input (plain or gzipped)
+    string text;
+    try
+    {
+        using var src = file.OpenReadStream();
+        if (file.FileName.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
+        {
+            using var gz = new System.IO.Compression.GZipStream(src, System.IO.Compression.CompressionMode.Decompress);
+            using var sr = new StreamReader(gz, System.Text.Encoding.UTF8);
+            text = await sr.ReadToEndAsync();
+        }
+        else
+        {
+            using var sr = new StreamReader(src, System.Text.Encoding.UTF8);
+            text = await sr.ReadToEndAsync();
+        }
+    }
+    catch (Exception ex) { return Results.BadRequest(new { error = "Datei nicht lesbar: " + ex.Message }); }
+
+    var parsed = JsonlReader.Parse(text);
+    if (parsed.Observations.Count == 0)
+        return Results.BadRequest(new { error = string.IsNullOrWhiteSpace(parsed.Note) ? "keine verwertbaren Zeilen" : parsed.Note });
+
+    var baseName = Path.GetFileNameWithoutExtension(file.FileName);
+    if (baseName.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) ||
+        baseName.EndsWith(".ndjson", StringComparison.OrdinalIgnoreCase) ||
+        baseName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        baseName = baseName[..baseName.LastIndexOf('.')];
+    if (string.IsNullOrWhiteSpace(baseName)) baseName = "converted";
+
+    // ---- download: build the payload in the requested format
+    if (!string.Equals(mode, "upload", StringComparison.OrdinalIgnoreCase))
+    {
+        if (string.IsNullOrWhiteSpace(format)) format = "Wigle16";
+        var (payload, contentType, ext) = format switch
+        {
+            "Wigle1"   => (PayloadWriter.WriteWigle1(parsed.Observations), "text/csv", "csv"),
+            "CellId"   => (PayloadWriter.WriteCellId(parsed.Observations), "text/csv", "csv"),
+            "BeaconDb" => (PayloadWriter.BuildBeaconDb(parsed.Observations), "application/json", "json"),
+            "Thugs"    => (PayloadWriter.BuildThugs(parsed.Observations), "application/json", "json"),
+            "Wdm"      => (PayloadWriter.BuildWdm(parsed.Observations, settings.GetOption("wdm", "deviceId", "wardrive-hub")), "application/json", "json"),
+            "Wdcc"     => (PayloadWriter.BuildWdcc(parsed.Observations), "application/json", "json"),
+            _          => (PayloadWriter.WriteWigle16(parsed.Observations), "text/csv", "csv"),
+        };
+        var name = $"{baseName}-{format.ToLowerInvariant()}.{ext}";
+        http.Response.Headers.ContentDisposition = $"attachment; filename=\"{name}\"";
+        // UTF8Encoding(false): no BOM, the 4th argument of Results.Text is the status code
+        return Results.Text(payload, contentType, new System.Text.UTF8Encoding(false));
+    }
+
+    // ---- upload: import as a track, then start a normal job
+    if (string.IsNullOrWhiteSpace(target))
+        return Results.BadRequest(new { error = "kein Ziel gewaehlt" });
+
+    var trackName = $"{baseName}-{DateTime.UtcNow:yyyyMMdd-HHmmss}";
+    var tmp = Path.Combine(AppPaths.ConvertedDir, "jsonl", trackName + ".csv");
+    Directory.CreateDirectory(Path.GetDirectoryName(tmp)!);
+    try
+    {
+        await File.WriteAllTextAsync(tmp, PayloadWriter.WriteWigle16(parsed.Observations), System.Text.Encoding.UTF8);
+        var (track, _) = tracks.ImportFile(tmp);
+        if (track is null) return Results.BadRequest(new { error = "Track konnte nicht angelegt werden" });
+
+        var started = queue.Start(new UploadJobRequest
+        {
+            Targets = [target],
+            TrackIds = [track.Id],
+            Kind = DataKind.Wardrive,
+            Mode = "upload",
+        });
+        return started
+            ? Results.Ok(new { ok = true, trackId = track.Id, rows = parsed.Observations.Count, note = parsed.Note, job = queue.Current })
+            : Results.Conflict(new { error = "es laeuft bereits ein Auftrag" });
+    }
+    catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
+    finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+});
+
 app.Run();
