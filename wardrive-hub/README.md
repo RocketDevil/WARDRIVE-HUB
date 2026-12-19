@@ -1,4 +1,4 @@
-# PURE UPLOADER HUB
+﻿# PURE UPLOADER HUB
 
 Local web tool (ASP.NET Core 8, runs on `http://localhost:8787`) for wardrive
 CSVs, ADS-B aircraft and LoRa mesh nodes:
@@ -449,8 +449,8 @@ to the browser (the UI only shows "saved") and it is excluded by `.gitignore`.
 ### Build a release
 
 ```
-build-release.cmd 1.0.5 ^
-  https://codeberg.org/<user>/<repo>/releases/download ^
+build-release.cmd 1.0.6 ^
+  https://github.com/<user>/<repo>/releases/download ^
   https://<user>.codeberg.page/<repo>/version.json
 ```
 
@@ -464,17 +464,18 @@ Created in `release\`:
 | File | Content |
 |------|---------|
 | `WardriveHub\` | the whole program folder (self-contained, no .NET needed) |
-| `WardriveHub-1.0.5.zip` | update package (about 44 MB) |
+| `WardriveHub-1.0.6.zip` | update package (about 44 MB) |
 | `version.json` | version file for the update check |
 
 The version is stamped during the publish (`-p:Version=...`), the `.csproj`
 stays untouched. Runtime data (credentials, tracks, budget) is **not** in the
 ZIP - it lives in the data folder and survives the update.
 
-> **Note:** Codeberg's API truncates release assets at about 35 MB, so the
-> 43.6 MB package cannot be attached to a release through the API. This
-> project therefore serves the ZIP from the **pages branch** and points
-> `version.json` at it. The *Source code (ZIP)* entries on the release page
+> **Note:** The package is a **GitHub release asset** - GitHub has no size
+> limit for release assets, while Codeberg's API truncates them at about
+> 35 MB (the package is 43.6 MB). The `version.json` stays on Codeberg Pages
+> and points at that asset, so the pages branch never grows by another
+> 45 MB with every release. The *Source code (ZIP)* entries on a release page
 > are the repository archive, not the program.
 
 ### Set up the update check
@@ -488,7 +489,7 @@ https://<user>.codeberg.page/<repo>/version.json
 Content:
 
 ```json
-{ "version": "1.0.5", "url": "https://<user>.codeberg.page/<repo>/WardriveHub-1.0.5.zip", "notes": "..." }
+{ "version": "1.0.6", "url": "https://github.com/<user>/<repo>/releases/download/v1.0.6/WardriveHub-1.0.6.zip", "notes": "..." }
 ```
 
 Enter this URL in **Settings -> Version & Updates -> Update URL** and *Save*.

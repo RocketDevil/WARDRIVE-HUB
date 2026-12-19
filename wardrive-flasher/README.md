@@ -1,4 +1,4 @@
-# PURE Flasher
+﻿# PURE Flasher
 
 Browser flasher for **MeshCore**, **Meshtastic** and all **ESP32** variants.
 Runs completely client side via the Web Serial interface - no Python, no
@@ -89,7 +89,7 @@ Push both branches with `sync.cmd` from the repository root.
 Next to `index.html` there is a `version.json`:
 
 ```json
-{ "version": "1.0.5", "url": "https://rocketdevil.codeberg.page/WARDRIVE-HUB/WardriveHub-1.0.5.zip", "notes": "..." }
+{ "version": "1.0.6", "url": "https://github.com/RocketDevil/WARDRIVE-HUB/releases/download/v1.0.6/WardriveHub-1.0.6.zip", "notes": "..." }
 ```
 
 The flasher page loads it on startup and shows the current hub version with a

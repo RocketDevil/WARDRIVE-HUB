@@ -22,14 +22,17 @@ and a built-in update mechanism.
 |---|---|
 | **Codeberg** (current home) | <https://codeberg.org/RocketDevil/WARDRIVE-HUB> |
 | Flasher (live) | <https://rocketdevil.codeberg.page/WARDRIVE-HUB/> |
-| **Download (ZIP)** | <https://rocketdevil.codeberg.page/WARDRIVE-HUB/WardriveHub-1.0.5.zip> |
-| Release notes | <https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases> |
-| GitHub (mirror) | <https://github.com/RocketDevil/WARDRIVE-HUB> - currently blocked, the account is suspended |
+| **Download (ZIP)** | <https://github.com/RocketDevil/WARDRIVE-HUB/releases/download/v1.0.6/WardriveHub-1.0.6.zip> |
+| Release notes | <https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases> (Codeberg) and <https://github.com/RocketDevil/WARDRIVE-HUB/releases> (GitHub) |
+| GitHub (mirror) | <https://github.com/RocketDevil/WARDRIVE-HUB> |
 
-The ZIP lives on **Codeberg Pages**, not on the release page: Codeberg's API
-truncates release assets at about 35 MB and the package is 43.6 MB. The
-*Source code (ZIP)* / *TAR.GZ* entries on the release page are the automatic
-archive of the repository, not the program.
+The package is a **GitHub release asset**: GitHub has no size limit for
+release assets, while Codeberg's API truncates them at about 35 MB (the
+package is 43.6 MB). The `version.json` the hub reads stays on Codeberg
+Pages - only the file it points at lives on GitHub, so the pages branch
+never grows by another 45 MB with every release. The *Source code (ZIP)* /
+*TAR.GZ* entries on a release page are the automatic repository archive, not
+the program.
 
 ---
 
@@ -48,12 +51,12 @@ archive of the repository, not the program.
 ## Quick start
 
 **1. Download** the package (self-contained, no .NET required):
-<https://rocketdevil.codeberg.page/WARDRIVE-HUB/WardriveHub-1.0.5.zip>
+<https://github.com/RocketDevil/WARDRIVE-HUB/releases/download/v1.0.6/WardriveHub-1.0.6.zip>
 
 **2. Run** it:
 
 ```
-WardriveHub-1.0.5.zip -> extract -> run.cmd
+WardriveHub-1.0.6.zip -> extract -> run.cmd
 ```
 
 The browser opens at <http://localhost:8787>.
