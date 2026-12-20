@@ -471,12 +471,14 @@ The version is stamped during the publish (`-p:Version=...`), the `.csproj`
 stays untouched. Runtime data (credentials, tracks, budget) is **not** in the
 ZIP - it lives in the data folder and survives the update.
 
-> **Note:** The package is a **GitHub release asset** - GitHub has no size
-> limit for release assets, while Codeberg's API truncates them at about
-> 35 MB (the package is 43.6 MB). The `version.json` stays on Codeberg Pages
-> and points at that asset, so the pages branch never grows by another
-> 45 MB with every release. The *Source code (ZIP)* entries on a release page
-> are the repository archive, not the program.
+> **Note:** The package is a **GitHub release asset** (the primary download) -
+> GitHub has no size limit for release assets, while Codeberg's API truncates
+> them at about 35 MB (the package is 43.6 MB). The very same ZIP is also
+> attached to the **Codeberg release** as a second source; that one has to be
+> uploaded through the web form, which does not truncate. The `version.json`
+> stays on Codeberg Pages and points at the GitHub asset, so the pages branch
+> never grows by another 45 MB with every release. The *Source code (ZIP)*
+> entries on a release page are the repository archive, not the program.
 
 ### Set up the update check
 

@@ -23,15 +23,18 @@ and a built-in update mechanism.
 | **Codeberg** (current home) | <https://codeberg.org/RocketDevil/WARDRIVE-HUB> |
 | Flasher (live) | <https://rocketdevil.codeberg.page/WARDRIVE-HUB/> |
 | **Download (ZIP)** | <https://github.com/RocketDevil/WARDRIVE-HUB/releases/download/v1.0.6/WardriveHub-1.0.6.zip> |
+| Download (ZIP, zweite Quelle) | <https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases/download/v1.0.6/WardriveHub-1.0.6.zip> |
 | Release notes | <https://codeberg.org/RocketDevil/WARDRIVE-HUB/releases> (Codeberg) and <https://github.com/RocketDevil/WARDRIVE-HUB/releases> (GitHub) |
 | GitHub (mirror) | <https://github.com/RocketDevil/WARDRIVE-HUB> |
 
-The package is a **GitHub release asset**: GitHub has no size limit for
-release assets, while Codeberg's API truncates them at about 35 MB (the
-package is 43.6 MB). The `version.json` the hub reads stays on Codeberg
-Pages - only the file it points at lives on GitHub, so the pages branch
-never grows by another 45 MB with every release. The *Source code (ZIP)* /
-*TAR.GZ* entries on a release page are the automatic repository archive, not
+The package is a **GitHub release asset** (the primary download): GitHub has
+no size limit for release assets, while Codeberg's API truncates them at about
+35 MB (the package is 43.6 MB). The very same ZIP is also attached to the
+**Codeberg release** as a second source - that one has to be uploaded through
+the web form, which does not truncate. The `version.json` the hub reads stays
+on Codeberg Pages - only the file it points at lives on GitHub, so the pages
+branch never grows by another 45 MB with every release. The *Source code (ZIP)*
+/ *TAR.GZ* entries on a release page are the automatic repository archive, not
 the program.
 
 ---
